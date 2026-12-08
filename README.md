@@ -61,5 +61,5 @@ Here is the spawning mechanism for the survivors:
    - `lang/en.json` → `<Game Folder>/BepInEx/plugins/JES/lang/en.json`
 
 ## AI-Use disclosure
-AI was used to assist with coding.
-All assets are from the original game, except the extra dialogues.
+AI was used to assist with coding. AI use disclosure: AI was used to assist with coding and refine customized dialogue. 
+All assets are from the original game.
