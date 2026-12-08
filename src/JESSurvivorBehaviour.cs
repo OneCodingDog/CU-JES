@@ -34,6 +34,7 @@ namespace JustEnoughSurvivors
     {
         public const float VanillaDeadHealthThreshold = 200f;
         public const float DuneNearDeathHPFraction = 0.20f;
+        public const int InjuredMurderHitThreshold = 3;
 
         private static readonly AccessTools.FieldRef<TraderScript, bool> DidDeathMoodDebuffRef =
             AccessTools.FieldRefAccess<TraderScript, bool>("didDeathMoodDebuff");
@@ -61,6 +62,7 @@ namespace JustEnoughSurvivors
         public bool EverRescued { get; private set; }
         public bool HasRequestedMeds { get; private set; }
         public bool WasAttackedDuringCrisis { get; private set; }
+        public int CrisisHitCount { get; private set; }
 
         public float NpcMood { get; private set; }
         public float GraceTimer { get; private set; }
@@ -71,6 +73,7 @@ namespace JustEnoughSurvivors
         public bool PendingReturnCorpseReaction { get; private set; }
         public bool DiedFromAbandonment { get; private set; }
         public bool DiedFromIndirectSuicide { get; private set; }
+        public bool DiedFromMurderBeforeRescue { get; private set; }
         public bool IsDuneProvoked { get; private set; }
         public bool IsCommittingSuicide { get; private set; }
 
@@ -472,11 +475,14 @@ namespace JustEnoughSurvivors
             }
             else
             {
-                AbandonmentTimer += Time.deltaTime;
-                if (AbandonmentTimer >= JESConfig.InjuredAbandonmentSeconds.Value)
+                if (_totalItemsGivenCount == 0)
                 {
-                    HandleDeath(DeathCause.Abandoned);
-                    return;
+                    AbandonmentTimer += Time.deltaTime;
+                    if (AbandonmentTimer >= JESConfig.InjuredAbandonmentSeconds.Value)
+                    {
+                        HandleDeath(WasAttackedDuringCrisis ? DeathCause.MurderedBeforeRescue : DeathCause.Abandoned);
+                        return;
+                    }
                 }
             }
 
@@ -631,7 +637,11 @@ namespace JustEnoughSurvivors
 
             if (Type == SurvivorType.Injured)
             {
-                WasAttackedDuringCrisis = true;
+                CrisisHitCount++;
+                if (CrisisHitCount >= InjuredMurderHitThreshold)
+                {
+                    WasAttackedDuringCrisis = true;
+                }
 
                 if (_build != null && _build.health < VanillaDeadHealthThreshold)
                 {
@@ -650,7 +660,7 @@ namespace JustEnoughSurvivors
                 {
                     string line = JESLocalization.PickVanillaCharacterLine("bigpain", _trader.character);
                     _trader.talker.Talk(line, null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Injured survivor attacked (HP={EffectiveHP:F0}/{JESConfig.InjuredRescueHP.Value:F0}): \"{line}\"");
+                    JESPlugin.Log?.LogInfo($"[JES] Injured survivor attacked (hits={CrisisHitCount}/{InjuredMurderHitThreshold}, HP={EffectiveHP:F0}/{JESConfig.InjuredRescueHP.Value:F0}): \"{line}\"");
                     if (_hurtMedsCoroutine != null)
                     {
                         StopCoroutine(_hurtMedsCoroutine);
@@ -869,6 +879,7 @@ namespace JustEnoughSurvivors
                 }
 
                 _totalItemsGivenCount++;
+                AbandonmentTimer = 0f;
                 GraceTimer = JESConfig.InjuredDecayGraceSeconds.Value;
 
                 if (_build != null)
@@ -1245,6 +1256,7 @@ namespace JustEnoughSurvivors
             State = EncounterState.Dead;
             DiedFromAbandonment = cause == DeathCause.Abandoned;
             DiedFromIndirectSuicide = cause == DeathCause.Suicide && WasAttackedDuringCrisis;
+            DiedFromMurderBeforeRescue = cause == DeathCause.MurderedBeforeRescue;
 
             if (_trader != null)
             {
@@ -1308,7 +1320,14 @@ namespace JustEnoughSurvivors
             switch (cause)
             {
                 case DeathCause.MurderedBeforeRescue:
-                    ApplyMurderEffects(body, isBetrayal: false);
+                    if (playerNearby)
+                    {
+                        ApplyMurderEffects(body, isBetrayal: false);
+                    }
+                    else
+                    {
+                        PendingReturnCorpseReaction = true;
+                    }
                     break;
 
                 case DeathCause.BetrayalKill:
@@ -1630,6 +1649,12 @@ namespace JustEnoughSurvivors
 
         private void ApplyCorpseSightMoodAndTalk(Body body, bool abandoned)
         {
+            if (DiedFromMurderBeforeRescue)
+            {
+                ApplyMurderEffects(body, isBetrayal: false);
+                return;
+            }
+
             if (DiedFromIndirectSuicide)
             {
                 ApplyIndirectSuicideMoodPenalty(body);
@@ -1638,7 +1663,11 @@ namespace JustEnoughSurvivors
             }
 
             ApplyCorpseMoodDrop(body);
-            if (abandoned)
+            if (Type == SurvivorType.Injured && _totalItemsGivenCount > 0)
+            {
+                SpeakPlayerLine(body, JESLocalization.GetDialogue("D3_Too_Late", GetPlayerCharIndex(body)));
+            }
+            else if (abandoned)
             {
                 SpeakPlayerLine(body, JESLocalization.GetDialogue("E2_Return_See_Dead", GetPlayerCharIndex(body)));
             }
