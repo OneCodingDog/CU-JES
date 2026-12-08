@@ -5,13 +5,16 @@ JES is a lightweight mod for the game “Casualties: Unknown”. It introduces 3
 The game will replace corpses in the world with the newly added survivors, with each having a 1/3 chance of spawning. The 3 types of survivors are:
 1. Injured
 <br>
-![alt text](./media/JES-Injured-Demo.gif)
+<img width="426" height="240" alt="JES-Injured-Demo" src="https://github.com/user-attachments/assets/42d96902-a155-4390-a730-00917449623a" />
+
 2. Depressed
 <br>
-![alt text](./media/JES-Depressed-Demo.gif)
+<img width="426" height="240" alt="JES-Depressed-Demo" src="https://github.com/user-attachments/assets/d06c58d9-cb5a-43f4-ba07-16c79da5404b" />
+
 3. Camper
 <br>
-![alt text](./media/JES-Camper-Demo.gif)
+<img width="426" height="240" alt="JES-Camper-Demo" src="https://github.com/user-attachments/assets/601096c1-2a78-4c78-ae36-195fec10cbd4" />
+
 
 Each survivor has different behaviour patterns and dialogues.
 
