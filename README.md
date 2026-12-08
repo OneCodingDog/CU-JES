@@ -23,10 +23,10 @@ Here is the spawning mechanism for the survivors:
 
 1. Locations where the game spawns corpses have a 1/4 chance of being a corpse, a 1/4 chance of being an injured survivor, a 1/4 chance of being a depressed survivor, and a 1/4 chance of being a camper, starting from layer 1.
 2. Except for corpses, survivors will not spawn under the following circumstances:
-2.1. Inside a liquid
-2.2. Another alive survivor exists within a radius of 50 tiles.
-2.3. Special events. Spawned survivors will be replaced by corpses.
-2.4. Layer 9 or below
+   * 2.1. Inside a liquid
+   * 2.2. Another alive survivor exists within a radius of 50 tiles.
+   * 2.3. Special events. Spawned survivors will be replaced by corpses.
+   * 2.4. Layer 9 or below
 
 3. As the player descends to deeper layers, the chance of seeing an alive survivor decreases. 
 
@@ -67,5 +67,5 @@ Here is the spawning mechanism for the survivors:
    - `lang/en.json` → `<Game Folder>/BepInEx/plugins/JES/lang/en.json`
 
 ## AI-Use disclosure
-AI was used to assist with coding.
-All assets are from the original game, except the extra dialogues.
+AI was used to assist with coding and refine customized dialogue. 
+All assets are from the original game.
