@@ -1,0 +1,130 @@
+{
+  "ui": {
+    "injured_title": "Injured survivor",
+    "injured_desc": "They're still breathing... For now.",
+    "depressed_title": "Depressed survivor",
+    "depressed_desc": "They're still breathing... For now.",
+    "ui_talk": "Talk",
+    "ui_talk_desc": "Say a few reassuring words to calm them down. Depends on your INT and current mood.",
+    "ui_med_progress": "Need: +{0} HP to stabilize",
+    "ui_npc_mood": "State: {0}"
+  },
+  "character": [
+    {
+      "Injured_Call_Help": [
+        "H-hey... please! Over here... I'm bleeding out!",
+        "Don't just walk past me... please, I really need help!"
+      ],
+      "Injured_Request_Meds": [
+        "Bandages, dressings, rags... anything to wrap these wounds, please, before I bleed out.",
+        "Do you have any bandages or dressings? Just enough to stop the bleeding..."
+      ],
+      "Injured_Request_Meds_Hurt": [
+        "Ugh... why did you do that?!",
+        "No more... please..."
+      ],
+      "D3_Successful_Rescue": [
+        "I... I no longer bleeding now. Thank you, buddy.",
+        "You saved my life! I won't forget this."
+      ],
+      "Depressed_Talk_Response": [
+        "...Why are you even bothering with me?",
+        "I don't know how much longer I can keep doing this..."
+      ],
+      "A1_Soothing_Success": [
+        "I feel a little better now... Thank you. For staying.",
+        "Maybe... maybe things aren't completely over yet. Thanks for everything, buddy."
+      ],
+      "E2_Return_See_Dead": [
+        "They didn't make it.",
+        "Shit... they couldn't hold on while I was gone..."
+      ],
+      "D3_Too_Late": [
+        "Dammit... I was right there. If only I'd been a little faster.",
+        "I almost had them patched up... it wasn't enough."
+      ],
+      "Betrayal_Kill": [
+        "... I saved them just to kill them myself...",
+        "Why did I even pull them back from the edge... just to do this? F-fuck..."
+      ],
+      "Depressed_Indirect_Death": [
+        "I pushed them over the edge... they were already breaking, and I hit them...",
+        "God... I drove them to it. That blood is on my hands..."
+      ]
+    },
+    {
+      "Injured_Call_Help": [
+        "You there, assist me at once. I am losing an unacceptable amount of blood.",
+        "Ahem... excuse me! I require immediate medical assistance."
+      ],
+      "Injured_Request_Meds": [
+        "Dressings, gauze, sutures... kindly hand over anything to wrap this before my demise.",
+        "I require proper bandages or dressings. Do not make me repeat myself... please."
+      ],
+      "Injured_Request_Meds_Hurt": [
+        "Tch... utterly barbaric!",
+        "You imbecile—you have torn me open worse!"
+      ],
+      "Injured_Plea_Critical": [
+        "This is... severely suboptimal... My vision is failing...",
+        "So cold... I refuse to perish in a place like this... please...",
+        "I cannot... maintain consciousness much longer... hurry, I implore you...",
+        "How dreadfully cruel... You truly mean to watch me perish here..."
+      ],
+      "D3_Successful_Rescue": [
+        "Hmph... adequate field care. You have my sincere gratitude.",
+        "My vitals are stabilizing. I am indebted to you."
+      ],
+      "Depressed_Talk_Response": [
+        "...Spare me the platitudes. There is no rational point in continuing.",
+        "It is... becoming increasingly difficult to see any reason to endure this."
+      ],
+      "A1_Soothing_Success": [
+        "Ahem... I believe I have regained my composure. Thank you for your patience.",
+        "Perhaps I was being overly fatalistic. I appreciate your persistence—truly."
+      ],
+      "E2_Return_See_Dead": [
+        "I arrived too late. Their injuries proved fatal in my absence.",
+        "Unfortunate... They could not endure until my return."
+      ],
+      "D3_Too_Late": [
+        "Tch... my intervention was insufficient. What a waste.",
+        "I was right beside them, yet I still failed to stabilize them in time."
+      ],
+      "Betrayal_Kill": [
+        "I restored their life only to extinguish it myself. I am truly an irredeemable monster.",
+        "What an abhorrent, senseless act... After saving them, I am ashamed."
+      ],
+      "Depressed_Indirect_Death": [
+        "My violence pushed an already unstable mind past the breaking point. I am responsible.",
+        "I struck someone on the brink... Their death is indirectly my doing."
+      ]
+    },
+    {
+      "Injured_Call_Help": [
+        "Fri-end! H-here! Du-ne... hurt bad... yel-low leak-ing!",
+        "Nggghrr... Du-ne... nee-d help! Do not walk aw-ay!"
+      ],
+      "D3_Successful_Rescue": [
+        "Yel-low leak stop! Fri-end sa-ve Du-ne!",
+        "Du-ne live! Good fri-end! Du-ne gi-ve gif-t!"
+      ],
+      "E2_Return_See_Dead": [
+        "Fri-end stop mov-e... Du-ne too slow. Mmm... fr-ee foo-d?",
+        "Du-ne come back... fri-end dead now. Wast-e not..."
+      ],
+      "D3_Too_Late": [
+        "Du-ne gi-ve fix thin-g... still die. Too weak...",
+        "Grrhh... Du-ne try help, not fast e-nough."
+      ],
+      "Betrayal_Kill": [
+        "Du-ne fix fri-end... then Du-ne win! DU-NE STRROOOONG!",
+        "Help fri-end, then beat fri-end! Now Du-ne take all thin-g!"
+      ],
+      "Depressed_Indirect_Death": [
+        "Du-ne hit... fri-end break self. Too weak...",
+        "Du-ne barely hit! Fri-end end self... weird..."
+      ]
+    }
+  ]
+}

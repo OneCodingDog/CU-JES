@@ -1,0 +1,71 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout mod source
+        uses: actions/checkout@v4
+
+      - name: Checkout reference assemblies
+        uses: actions/checkout@v4
+        with:
+          repository: OneCodingDog/cu-game-refs
+          token: ${{ secrets.REFS_TOKEN }}
+          path: refs
+
+      - name: Verify reference assemblies
+        run: |
+          if [ ! -f "refs/Assembly-CSharp.dll" ]; then
+            echo "::error::Missing refs/Assembly-CSharp.dll. Ensure the REFS_TOKEN repository secret is set with Read-only Contents access to OneCodingDog/cu-game-refs."
+            exit 1
+          fi
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+
+      - name: Build Release DLL
+        run: dotnet build JustEnoughSurvivors.csproj -c Release -p:RefsDir=refs
+
+      - name: Determine package version
+        id: version
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION="${{ github.ref_name }}"
+          else
+            VERSION="dev-${GITHUB_SHA::7}"
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Package release archive
+        run: |
+          mkdir -p dist/BepInEx/plugins/JES/lang
+          cp bin/Release/netstandard2.1/JustEnoughSurvivors.dll dist/BepInEx/plugins/JES/
+          cp lang/en.json dist/BepInEx/plugins/JES/lang/
+          (cd dist && zip -r "../JustEnoughSurvivors-${VERSION}.zip" BepInEx)
+          sha256sum "JustEnoughSurvivors-${VERSION}.zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JustEnoughSurvivors-${{ env.VERSION }}
+          path: JustEnoughSurvivors-${{ env.VERSION }}.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: JustEnoughSurvivors-${{ env.VERSION }}.zip
+          generate_release_notes: true
