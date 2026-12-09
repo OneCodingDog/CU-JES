@@ -3,6 +3,7 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using UnityEngine;
 
 namespace JustEnoughSurvivors
 {
@@ -16,12 +17,19 @@ namespace JustEnoughSurvivors
         public static JESPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
 
+        public static string CurrentCUVersion { get; private set; }
+
         private Harmony _harmony;
 
         private void Awake()
         {
             Instance = this;
             Log = Logger;
+
+            CurrentCUVersion = Application.version;
+            // 7.0.1 For lastest demo on steam
+            // 1.0.2 For lastest full release on steam
+            Log.LogInfo($"Game: {Application.productName} v{CurrentCUVersion} (health={JESCompat.DescribeHealthMode()}, hugButton={JESCompat.HasTradeHugButton}, steam={JESCompat.HasSteamAchievements})");
 
             JESConfig.Bind(Config);
             JESLocalization.Load();

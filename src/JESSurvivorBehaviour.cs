@@ -95,7 +95,7 @@ namespace JustEnoughSurvivors
         private string _lastPleaLine;
         private bool _duneCollapsedNearDeath;
 
-        public float EffectiveHP => _build != null ? Mathf.Max(0f, _build.health - VanillaDeadHealthThreshold) : 0f;
+        public float EffectiveHP => _build != null ? Mathf.Max(0f, JESCompat.GetHealth(_build) - VanillaDeadHealthThreshold) : 0f;
         public bool IsDune => _trader != null && _trader.character == 2;
         public float DuneNearDeathHPThreshold => JESConfig.InjuredRescueHP.Value * DuneNearDeathHPFraction;
         public bool IsDuneNearDeath => IsDune && EffectiveHP <= DuneNearDeathHPThreshold;
@@ -109,7 +109,7 @@ namespace JustEnoughSurvivors
             (Type == SurvivorType.Injured || Type == SurvivorType.Depressed) && !IsDuneFightingBack;
 
         public bool IsLivingCamper =>
-            Type == SurvivorType.Camper && State != EncounterState.Dead && _build != null && _build.health > VanillaDeadHealthThreshold;
+            Type == SurvivorType.Camper && State != EncounterState.Dead && _build != null && JESCompat.GetHealth(_build) > VanillaDeadHealthThreshold;
 
         private Body PlayerBody => PlayerCamera.main != null ? PlayerCamera.main.body : null;
         private int NpcCharIndex => _trader != null ? _trader.character : 0;
@@ -317,7 +317,7 @@ namespace JustEnoughSurvivors
                 {
                     State = EncounterState.Active;
                 }
-                if (_build != null && _build.health < VanillaDeadHealthThreshold)
+                if (_build != null && JESCompat.GetHealth(_build) < VanillaDeadHealthThreshold)
                 {
                     State = EncounterState.Dead;
                 }
@@ -332,6 +332,11 @@ namespace JustEnoughSurvivors
                     ApplyCorpseSightMoodAndTalk(body, DiedFromAbandonment);
                 }
                 return;
+            }
+
+            if (_build != null)
+            {
+                OnExternalHealthChanged(JESCompat.GetHealth(_build));
             }
 
             if (IsFightBackDisabled && _trader != null)
@@ -373,7 +378,7 @@ namespace JustEnoughSurvivors
                 if (_build != null)
                 {
                     _build.cantHit = false;
-                    if (_build.health < VanillaDeadHealthThreshold)
+                    if (JESCompat.GetHealth(_build) < VanillaDeadHealthThreshold)
                     {
                         HandleDeath(DeathCause.BetrayalKill);
                         return;
@@ -384,6 +389,25 @@ namespace JustEnoughSurvivors
                 {
                     CollapseNearDeathDune();
                 }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (!_initialized || State == EncounterState.Dead || Type == SurvivorType.Camper ||
+                _build == null || !gameObject.scene.isLoaded)
+            {
+                return;
+            }
+
+            if (WorldGeneration.world != null && WorldGeneration.world.generatingWorld)
+            {
+                return;
+            }
+
+            if (JESCompat.GetHealth(_build) < 0.5f)
+            {
+                OnVanillaDeathThresholdReached();
             }
         }
 
@@ -492,11 +516,11 @@ namespace JustEnoughSurvivors
             }
             else if (_build != null)
             {
-                SetInternalHealth(_build.health - JESConfig.InjuredDecayPerSecond.Value * Time.deltaTime);
+                SetInternalHealth(JESCompat.GetHealth(_build) - JESConfig.InjuredDecayPerSecond.Value * Time.deltaTime);
                 ApplyBloodyVisuals();
             }
 
-            if (_build != null && _build.health <= VanillaDeadHealthThreshold)
+            if (_build != null && JESCompat.GetHealth(_build) <= VanillaDeadHealthThreshold)
             {
                 HandleDeath(WasAttackedDuringCrisis ? DeathCause.MurderedBeforeRescue : DeathCause.BledOut);
             }
@@ -557,8 +581,8 @@ namespace JustEnoughSurvivors
             _isInternalHealthChange = true;
             try
             {
-                _build.health = value;
-                _lastTrackedHealth = _build.health;
+                JESCompat.SetHealth(_build, value);
+                _lastTrackedHealth = JESCompat.GetHealth(_build);
             }
             finally
             {
@@ -595,7 +619,7 @@ namespace JustEnoughSurvivors
 
             if (_build != null)
             {
-                _lastTrackedHealth = _build.health;
+                _lastTrackedHealth = JESCompat.GetHealth(_build);
             }
 
             if (_trader != null && (!IsDune || IsDuneNearDeath))
@@ -614,7 +638,7 @@ namespace JustEnoughSurvivors
 
             if (State == EncounterState.Rescued)
             {
-                if (_build != null && _build.health < VanillaDeadHealthThreshold)
+                if (_build != null && JESCompat.GetHealth(_build) < VanillaDeadHealthThreshold)
                 {
                     HandleDeath(DeathCause.BetrayalKill);
                     return;
@@ -643,7 +667,7 @@ namespace JustEnoughSurvivors
                     WasAttackedDuringCrisis = true;
                 }
 
-                if (_build != null && _build.health < VanillaDeadHealthThreshold)
+                if (_build != null && JESCompat.GetHealth(_build) < VanillaDeadHealthThreshold)
                 {
                     HandleDeath(DeathCause.MurderedBeforeRescue);
                     return;
@@ -675,7 +699,7 @@ namespace JustEnoughSurvivors
                 WasAttackedDuringCrisis = true;
                 NpcMood -= 15f;
 
-                if (_build != null && _build.health < VanillaDeadHealthThreshold)
+                if (_build != null && JESCompat.GetHealth(_build) < VanillaDeadHealthThreshold)
                 {
                     if (_suicideCoroutine != null)
                     {
@@ -746,7 +770,7 @@ namespace JustEnoughSurvivors
                 _trader.hostility = 100f;
                 _trader.reputation = 0f;
                 HostileLineTimeRef(_trader) = 3;
-                _trader.standTarget = Mathf.Clamp01(_build != null ? _build.health / 400f : 1f);
+                _trader.standTarget = Mathf.Clamp01(_build != null ? JESCompat.GetHealth(_build) / 400f : 1f);
 
                 if (_trader.eyes != null && _trader.eyeSprites != null && _trader.eyeSprites.Length > 2)
                 {
@@ -885,7 +909,7 @@ namespace JustEnoughSurvivors
                 if (_build != null)
                 {
                     float rescueInternal = VanillaDeadHealthThreshold + JESConfig.InjuredRescueHP.Value;
-                    SetInternalHealth(Mathf.Min(rescueInternal, _build.health + healAmount));
+                    SetInternalHealth(Mathf.Min(rescueInternal, JESCompat.GetHealth(_build) + healAmount));
                     ApplyBloodyVisuals();
                 }
 
@@ -1163,7 +1187,7 @@ namespace JustEnoughSurvivors
                 _build.skipDescriptionSet = false;
                 _build.fullName = Locale.GetBuilding(_build.id);
                 _build.description = Locale.GetBuilding(_build.id + "dsc");
-                SetInternalHealth(Mathf.Max(_build.health, VanillaDeadHealthThreshold + JESConfig.InjuredRescueHP.Value));
+                SetInternalHealth(Mathf.Max(JESCompat.GetHealth(_build), VanillaDeadHealthThreshold + JESConfig.InjuredRescueHP.Value));
                 _build.cantHit = false;
             }
 
@@ -1181,7 +1205,7 @@ namespace JustEnoughSurvivors
                 Material mat = MatRef(_trader);
                 if (mat != null)
                 {
-                    mat.SetFloat("_SkinDamage", Mathf.Max(0f, (800f - (_build != null ? _build.health : 600f)) * 0.125f));
+                    mat.SetFloat("_SkinDamage", Mathf.Max(0f, (800f - (_build != null ? JESCompat.GetHealth(_build) : 600f)) * 0.125f));
                 }
             }
 
@@ -1281,7 +1305,7 @@ namespace JustEnoughSurvivors
 
             if (_build != null)
             {
-                if (_build.health >= VanillaDeadHealthThreshold)
+                if (JESCompat.GetHealth(_build) >= VanillaDeadHealthThreshold)
                 {
                     SetInternalHealth(199f);
                 }
@@ -1620,7 +1644,7 @@ namespace JustEnoughSurvivors
                 JESPlugin.Log?.LogInfo($"[JES] Player murder reaction ({lineKey}, wasLowMood={wasLowMood}).");
             }
 
-            SteamManager.TryUnlockAchievement("MYSURVIVALOVERYOURS");
+            JESCompat.TryUnlockAchievement("MYSURVIVALOVERYOURS");
         }
 
         private void ApplyIndirectSuicideMoodPenalty(Body body)

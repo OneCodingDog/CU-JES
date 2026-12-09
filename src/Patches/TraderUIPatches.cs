@@ -80,9 +80,10 @@ namespace JustEnoughSurvivors.Patches
                 cam.tradeSleepButton.gameObject.SetActive(!isPreRescueCrisis);
             }
 
-            if (cam.tradeHugButton != null)
+            Button hugButton = JESCompat.GetTradeHugButton(cam);
+            if (hugButton != null)
             {
-                cam.tradeHugButton.gameObject.SetActive(showSocialButtons);
+                hugButton.gameObject.SetActive(showSocialButtons);
             }
         }
 
@@ -122,9 +123,16 @@ namespace JustEnoughSurvivors.Patches
                 return;
             }
 
+            Button hugButton = JESCompat.GetTradeHugButton(__instance);
+            bool canHugChar = __instance.body == null || __instance.body.charType != 2;
+
             var jes = __instance.currentTrader.GetComponent<JESSurvivorBehaviour>();
             if (jes == null || !jes.IsPreRescueCrisis)
             {
+                if (!JESCompat.HasTradeHugButton && hugButton != null)
+                {
+                    hugButton.interactable = canHugChar;
+                }
                 return;
             }
 
@@ -136,10 +144,9 @@ namespace JustEnoughSurvivors.Patches
                 __instance.tradeHaggleButton.interactable = isDepressedCrisis && !blockedBySuicide && jes.TalkCooldown <= 0f;
             }
 
-            if (__instance.tradeHugButton != null)
+            if (hugButton != null)
             {
-                bool canHugChar = __instance.body == null || __instance.body.charType != 2;
-                __instance.tradeHugButton.interactable = isDepressedCrisis && !blockedBySuicide && jes.HugCooldown <= 0f && canHugChar;
+                hugButton.interactable = isDepressedCrisis && !blockedBySuicide && jes.HugCooldown <= 0f && canHugChar;
             }
 
             if (__instance.tradeThreatenButton != null)

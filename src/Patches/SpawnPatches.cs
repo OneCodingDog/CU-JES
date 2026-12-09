@@ -107,9 +107,10 @@ namespace JustEnoughSurvivors.Patches
                 {
                     continue;
                 }
-
+                // Seems like the reason that the game freezes at loading screen
+                // The full release of CU: use getters and setter, demo is public variables
                 BuildingEntity build = trader.GetComponent<BuildingEntity>();
-                if (build != null && build.health > JESSurvivorBehaviour.VanillaDeadHealthThreshold)
+                if (build != null && JESCompat.GetHealth(build) > JESSurvivorBehaviour.VanillaDeadHealthThreshold)
                 {
                     positions.Add(trader.transform.position);
                 }

@@ -56,7 +56,7 @@ namespace JustEnoughSurvivors.Patches
             }
 
             var build = __instance.GetComponent<BuildingEntity>();
-            if (build != null && build.health < JESSurvivorBehaviour.VanillaDeadHealthThreshold &&
+            if (build != null && JESCompat.GetHealth(build) < JESSurvivorBehaviour.VanillaDeadHealthThreshold &&
                 jes.State != EncounterState.Dead)
             {
                 jes.OnVanillaDeathThresholdReached();
@@ -180,28 +180,6 @@ namespace JustEnoughSurvivors.Patches
         {
             var jes = __instance.GetComponent<JESSurvivorBehaviour>();
             jes?.OnAttackedByPlayer();
-        }
-
-        [HarmonyPatch(typeof(BuildingEntity), nameof(BuildingEntity.CheckDamage))]
-        [HarmonyPrefix]
-        public static void CheckDamagePrefix(BuildingEntity __instance)
-        {
-            if (__instance == null)
-            {
-                return;
-            }
-
-            var jes = __instance.GetComponent<JESSurvivorBehaviour>();
-            if (jes == null || jes.Type == SurvivorType.Camper || jes.State == EncounterState.Dead)
-            {
-                return;
-            }
-
-            jes.OnExternalHealthChanged(__instance.health);
-            if (__instance.health < 0.5f && jes.State != EncounterState.Dead)
-            {
-                jes.OnVanillaDeathThresholdReached();
-            }
         }
 
         [HarmonyPatch(typeof(TraderScript), nameof(TraderScript.GiveItem))]
