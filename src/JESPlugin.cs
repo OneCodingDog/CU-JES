@@ -12,7 +12,7 @@ namespace JustEnoughSurvivors
     {
         public const string PluginGuid = "com.jes.mod";
         public const string PluginName = "Just Enough Survivors";
-        public const string PluginVersion = "1.0.1";
+        public const string PluginVersion = "1.0.2";
 
         public static JESPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
