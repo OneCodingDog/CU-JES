@@ -11,7 +11,7 @@ namespace JustEnoughSurvivors
     public class JESPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.jes.mod";
-        public const string PluginName = "Just Enough Survivors (dev)";
+        public const string PluginName = "Just Enough Survivors";
         public const string PluginVersion = "1.0.3";
 
         public static JESPlugin Instance { get; private set; }
