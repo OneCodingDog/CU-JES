@@ -8,5 +8,3 @@ dist/
 *.zip
 /.vscode
 Directory.Build.props
-*.csproj
-JustEnoughSurvivors.csproj
