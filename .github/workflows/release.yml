@@ -17,6 +17,24 @@ jobs:
       - name: Checkout mod source
         uses: actions/checkout@v4
 
+      - name: Reject development plugin name
+        run: |
+          NAME=$(sed -n 's/.*const string PluginName = "\([^"]*\)".*/\1/p' src/JESPlugin.cs | head -n1)
+
+          if [ -z "$NAME" ]; then
+            echo "::error::Could not read PluginName from src/JESPlugin.cs."
+            exit 1
+          fi
+
+          echo "Detected PluginName: ${NAME}"
+
+          if printf '%s' "$NAME" | grep -iq 'dev'; then
+            echo "::error::DEV version MOD: Remember to rename PluginName (remove the Dev marker). Detected: ${NAME}"
+            exit 1
+          fi
+
+          echo "PluginName '${NAME}' is a release name."
+
       - name: Checkout reference assemblies
         uses: actions/checkout@v4
         with:
