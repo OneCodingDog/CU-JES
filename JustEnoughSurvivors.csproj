@@ -60,4 +60,52 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <PropertyGroup>
+    <JesInstallDir>$(GameDir)/BepInEx/plugins/JES</JesInstallDir>
+    <!-- Set -p:DeployToGame=false to only compile without touching the game folder. -->
+    <DeployToGame Condition="'$(DeployToGame)' == ''">true</DeployToGame>
+  </PropertyGroup>
+
+  <Target Name="InstallToGame" AfterTargets="Build"
+          Condition="'$(DeployToGame)' == 'true' And Exists('$(GameDir)')">
+    <ItemGroup>
+      <JesLangFiles Include="$(MSBuildProjectDirectory)/lang/*.json" />
+    </ItemGroup>
+
+    <Warning Condition="!Exists('$(GameDir)/BepInEx/core/BepInEx.dll')"
+             Text="JES: BepInEx was not found under '$(GameDir)'. Install BepInEx 5.4.x (win_x64) before launching the game." />
+
+    <MakeDir Directories="$(JesInstallDir)/lang" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(JesInstallDir)" />
+    <Copy SourceFiles="@(JesLangFiles)" DestinationFolder="$(JesInstallDir)/lang" SkipUnchangedFiles="true" />
+
+    <Message Importance="high" Text="JES: installed $(TargetFileName) and lang files to $(JesInstallDir)" />
+  </Target>
+
+  <Target Name="WarnMissingGameDir" AfterTargets="Build"
+          Condition="'$(DeployToGame)' == 'true' And '$(RefsDir)' == '' And !Exists('$(GameDir)')">
+    <Warning Text="JES: game folder '$(GameDir)' not found; skipping install. Pass -p:GameDir=&quot;...&quot; to install, or -p:DeployToGame=false to compile only." />
+  </Target>
+
+  <!-- Remind the author to drop the Dev marker from PluginName before packaging a release. -->
+  <Target Name="WarnDevPluginName" BeforeTargets="Build"
+          Condition="Exists('$(MSBuildProjectDirectory)/src/JESPlugin.cs')">
+    <ReadLinesFromFile File="$(MSBuildProjectDirectory)/src/JESPlugin.cs">
+      <Output TaskParameter="Lines" ItemName="_JesPluginLines" />
+    </ReadLinesFromFile>
+
+    <ItemGroup>
+      <_JesPluginNameLine Include="@(_JesPluginLines)"
+                           Condition="$([System.String]::Copy('%(Identity)').Contains('const string PluginName'))" />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <_JesPluginNameLineText>@(_JesPluginNameLine)</_JesPluginNameLineText>
+      <_JesPluginName>$([System.Text.RegularExpressions.Regex]::Match('$(_JesPluginNameLineText)', 'PluginName\s*=\s*"([^"]*)"').Groups[1].Value)</_JesPluginName>
+    </PropertyGroup>
+
+    <Warning Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_JesPluginName)', '(?i)dev'))"
+             Text="DEV version MOD: Remember to rename PluginName (remove the Dev marker)" />
+  </Target>
 </Project>
