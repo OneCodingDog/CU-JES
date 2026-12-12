@@ -290,13 +290,18 @@ namespace JustEnoughSurvivors
 
             if (TryPickLine(_loaded.character, charIndex, key, out string loadedCharLine))
             {
+                //JESPlugin.Log.LogInfo($"Got {loadedCharLine} for char {charIndex}");
                 return loadedCharLine;
             }
+
+            JESPlugin.Log.LogWarning($"Failed to fetch line with key={key} for char {charIndex}, fallback to hardcoded lines");
 
             if (TryPickLine(DefaultCharacterDialogue, charIndex, key, out string defaultCharLine))
             {
                 return defaultCharLine;
             }
+
+            JESPlugin.Log.LogWarning($"Failed to fetch line with key={key} with hardcoded one, for char {charIndex}, fallback to legacy schema");
 
             if (_loaded.dialogue != null &&
                 _loaded.dialogue.TryGetValue(key, out List<string> legacyLines) &&
@@ -306,15 +311,21 @@ namespace JustEnoughSurvivors
                 return legacyLines[UnityEngine.Random.Range(0, legacyLines.Count)];
             }
 
+            JESPlugin.Log.LogWarning($"WTH... Failed to fetech line with key={key} with legacy mode, for char {charIndex}, fallback to last rescort");
+
             if (charIndex != 0)
             {
                 if (TryPickLine(_loaded.character, 0, key, out string fallbackLoadedLine))
                 {
+                    JESPlugin.Log.LogWarning($"Fallback to char 0's {key} line");
+                    JESPlugin.Log.LogWarning($"Fallback line: {fallbackLoadedLine}");
                     return fallbackLoadedLine;
                 }
 
                 if (TryPickLine(DefaultCharacterDialogue, 0, key, out string fallbackDefaultLine))
                 {
+                    JESPlugin.Log.LogWarning($"Fallback to char 0's {key} line");
+                    JESPlugin.Log.LogWarning($"Fallback line: {fallbackDefaultLine}");
                     return fallbackDefaultLine;
                 }
             }
@@ -349,8 +360,8 @@ namespace JustEnoughSurvivors
 
             return false;
         }
-
-        public static List<string> GetVanillaCharacterLines(string key, int chr)
+        // demo game walkaround for dune injured
+        public static List<string> GetVanillaCharacterLines(string key, int chr, bool isCritical = false)
         {
             if (Locale.currentLang == null)
             {
@@ -365,6 +376,19 @@ namespace JustEnoughSurvivors
                 {
                     return lines;
                 }
+                JESPlugin.Log.LogWarning($"Failed to get the vanilla line with key={key}, for char {chr}");
+                // Dialogue expansion for dune. For now, full release game can't access the it, only demo user can
+                // But the exposed method should make future upgrade easier
+                // For injured dune in demo version of the game
+                if (chr == 2)
+                {
+                    lines = GetDuneCustomizedLines(key, chr, isCritical);
+                    if (lines != null)
+                    {
+                        return lines;
+                    }
+                }
+                
                 if (chars[0] != null && chars[0].TryGetValue(key, out List<string> fallbackLines) &&
                     fallbackLines != null && fallbackLines.Count > 0)
                 {
@@ -375,9 +399,48 @@ namespace JustEnoughSurvivors
             return new List<string> { key };
         }
 
-        public static string PickVanillaCharacterLine(string key, int chr)
+        public static List<String> GetDuneCustomizedLines(string key, int chr, bool isCritical = false)
         {
-            List<string> lines = GetVanillaCharacterLines(key, chr);
+            if (key == null || chr != 2)
+            {
+                JESPlugin.Log.LogWarning($"Wrong function call for char {chr} key={key}. Use GetVanillaCharacterLines instead");
+                return GetVanillaCharacterLines(key, chr, isCritical);
+            }
+            
+            if (key == "lastmoments" && !isCritical)
+                {
+                    // For first encounter
+                    return new List<string> { GetDialogue("Injured_Call_Help", chr) };
+                }
+                if (key == "lastmoments" && isCritical){
+                    // For med reqs
+                    return new List<string> { GetDialogue("Injured_Plea_Critical", chr)};
+                }
+                if (key == "cantBreathe")
+                {
+                    return new List<string> { GetDialogue("Injured_Request_Meds", chr) };
+                }
+                if (key == "bleedingheavy")
+                {
+                    return new List<string> { GetDialogue("Injured_Plea_Critical", chr) };
+                }
+                if (key == "bleeding")
+                {
+                    return new List<string> { GetDialogue("demo_Injured_bleeding", chr) };
+                }
+                // Cant reach in demo?
+                // if (key == "bigpain")
+                // {
+                    
+                // }
+
+                
+            return new List<string> { key };
+        }
+
+        public static string PickVanillaCharacterLine(string key, int chr, bool isCritical = false)
+        {
+            List<string> lines = GetVanillaCharacterLines(key, chr, isCritical);
             return lines[UnityEngine.Random.Range(0, lines.Count)];
         }
     }

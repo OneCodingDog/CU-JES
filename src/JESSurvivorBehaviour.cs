@@ -18,7 +18,8 @@ namespace JustEnoughSurvivors
         Dormant,
         Active,
         Rescued,
-        Dead
+        Dead,
+        Null
     }
 
     public enum DeathCause
@@ -429,7 +430,9 @@ namespace JustEnoughSurvivors
                 _ambientTalkTimer = UnityEngine.Random.Range(14f, 18f);
                 if (_trader != null && _trader.talker != null)
                 {
-                    string line = UnityEngine.Random.value < 0.5f
+                    float RNGVanillaOrCustomizedLines = UnityEngine.Random.value;
+                    //JESPlugin.Log.LogInfo($"Rolled {RNGVanillaOrCustomizedLines} for char {_trader.character}");
+                    string line =  RNGVanillaOrCustomizedLines < 0.5f
                         ? JESLocalization.PickVanillaCharacterLine("lastmoments", _trader.character)
                         : JESLocalization.GetDialogue("Injured_Call_Help", NpcCharIndex);
                     _trader.talker.Talk(line, null, true);
@@ -820,7 +823,7 @@ namespace JustEnoughSurvivors
                 {
                     if (UnityEngine.Random.value < 0.5f)
                     {
-                        line = JESLocalization.PickVanillaCharacterLine("lastmoments", _trader.character);
+                        line = JESLocalization.PickVanillaCharacterLine("lastmoments", _trader.character, isCritical);
                     }
                     else if (NpcCharIndex == 1)
                     {
@@ -828,7 +831,7 @@ namespace JustEnoughSurvivors
                     }
                     else
                     {
-                        line = JESLocalization.PickVanillaCharacterLine("bleedingheavy", _trader.character);
+                        line = JESLocalization.PickVanillaCharacterLine("bleedingheavy", _trader.character, isCritical);
                     }
                 }
                 else

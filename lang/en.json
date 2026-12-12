@@ -49,7 +49,7 @@
       ],
       "Depressed_Indirect_Death": [
         "I pushed them over the edge... they were already breaking, and I hit them...",
-        "God... I drove them to it. That blood is on my hands..."
+        "God... I drove them to it. That blood is on my paws..."
       ]
     },
     {
@@ -102,7 +102,7 @@
     },
     {
       "Injured_Call_Help": [
-        "Fri-end! H-here! Du-ne... hurt bad... yel-low leak-ing!",
+        "Fri-end! Du-ne... hurt bad... yel-low leak!",
         "Nggghrr... Du-ne... nee-d help! Do not walk aw-ay!"
       ],
       "D3_Successful_Rescue": [
@@ -124,6 +124,21 @@
       "Depressed_Indirect_Death": [
         "Du-ne hit... fri-end break self. Too weak...",
         "Du-ne barely hit! Fri-end end self... weird..."
+      ],
+      "Injured_Plea_Critical" : [
+        "Du-ne nee-d FIX! Fri-end he-lp!",
+        "Yel-low leak... Du-ne so co-ld...",
+        "Du-ne feel dar-k... Fri-end he-lp...",
+        "Du-ne... not read-y..."
+      ],
+      "Injured_Request_Meds" : [
+        "Fri-end fix du-ne... he-lp!",
+        "Du-ne ne-ed fix thin-g. Fri-end has?"
+      ],
+      "demo_Injured_bleeding" : [
+        "Du-ne leak... fri-end he-lp!",
+        "Du-ne bleed... fri-end he-lp!",
+        "Grrhhhh! Du-ne hurt!"
       ]
     }
   ]
