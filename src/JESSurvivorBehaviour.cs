@@ -893,6 +893,11 @@ namespace JustEnoughSurvivors
             {
                 return;
             }
+            bool isJustBought = item.GetComponent<BoughtItem>() != null ? true : false;
+            float itemCondition = item.condition;
+            var itemName = item.fullName;
+
+            JESPlugin.Log.LogInfo($"Player trying to give item ({itemName}) | {itemCondition} | Just bought? = {isJustBought}");
 
             if (item.TryGetComponent<Container>(out var container) && container.GetHoldingWeight() > 0f)
             {
