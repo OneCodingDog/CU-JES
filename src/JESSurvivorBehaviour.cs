@@ -116,6 +116,8 @@ namespace JustEnoughSurvivors
         private int NpcCharIndex => _trader != null ? _trader.character : 0;
         private static int GetPlayerCharIndex(Body body) => body != null ? body.charType : 0;
 
+
+        public static readonly HashSet<JESSurvivorBehaviour> ListofJES = new();
         private void Awake()
         {
             _trader = GetComponent<TraderScript>();
@@ -148,12 +150,12 @@ namespace JustEnoughSurvivors
                 State = EncounterState.Dormant;
                 GraceTimer = JESConfig.InjuredDecayGraceSeconds.Value;
                 AbandonmentTimer = 0f;
-
                 if (_build != null)
                 {
                     _build.cantHit = false;
                     _build.skipDescriptionSet = true;
                     SetInternalHealth(VanillaDeadHealthThreshold + JESConfig.InjuredInitialHP.Value);
+                    ListofJES.Add(this);
                 }
             }
             else if (type == SurvivorType.Depressed)
@@ -170,6 +172,7 @@ namespace JustEnoughSurvivors
                     _build.cantHit = false;
                     _build.skipDescriptionSet = true;
                     SetInternalHealth(VanillaDeadHealthThreshold + 600f);
+                    ListofJES.Add(this);
                 }
             }
             else
@@ -179,6 +182,10 @@ namespace JustEnoughSurvivors
                 {
                     float x = transform.position.x;
                     _trader.MoveRange = new RangeF(x - 4f, x + 4f);
+                }
+                if (_build != null)
+                {
+                    ListofJES.Add(this);
                 }
             }
         }
@@ -395,6 +402,8 @@ namespace JustEnoughSurvivors
 
         private void OnDestroy()
         {
+            ListofJES.Remove(this);
+
             if (!_initialized || State == EncounterState.Dead || Type == SurvivorType.Camper ||
                 _build == null || !gameObject.scene.isLoaded)
             {
