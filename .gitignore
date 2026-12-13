@@ -8,3 +8,4 @@ dist/
 *.zip
 /.vscode
 Directory.Build.props
+/doc/Private
