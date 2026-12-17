@@ -106,6 +106,13 @@ namespace JustEnoughSurvivors
             (Type == SurvivorType.Injured || Type == SurvivorType.Depressed) &&
             (State == EncounterState.Dormant || State == EncounterState.Active);
 
+        public bool CanBeCarried =>
+            _initialized &&
+            Type == SurvivorType.Injured &&
+            IsPreRescueCrisis &&
+            !IsDuneProvoked &&
+            State != EncounterState.Dead;
+
         public bool IsFightBackDisabled =>
             (Type == SurvivorType.Injured || Type == SurvivorType.Depressed) && !IsDuneFightingBack;
 
@@ -893,11 +900,11 @@ namespace JustEnoughSurvivors
             {
                 return;
             }
-            bool isJustBought = item.GetComponent<BoughtItem>() != null ? true : false;
-            float itemCondition = item.condition;
-            var itemName = item.fullName;
+            // bool isJustBought = item.GetComponent<BoughtItem>() != null ? true : false;
+            // float itemCondition = item.condition;
+            // var itemName = item.fullName;
 
-            JESPlugin.Log.LogInfo($"Player trying to give item ({itemName}) | {itemCondition} | Just bought? = {isJustBought}");
+            // JESPlugin.Log.LogInfo($"Player trying to give item ({itemName}) | {itemCondition} | Just bought? = {isJustBought}");
 
             if (item.TryGetComponent<Container>(out var container) && container.GetHoldingWeight() > 0f)
             {
