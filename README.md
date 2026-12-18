@@ -3,9 +3,11 @@ JES is a lightweight mod for the game “Casualties: Unknown”. It introduces 3
 
 ## What's new in v1.0.4?
 Before v1.0.4, players could accidentally hit the survivor when clearing terrain:
+<br>
 <img width="426" height="240" alt="JESBefore3" src="https://github.com/user-attachments/assets/03c7c504-252d-4dcb-953e-778be274c5b0" />
 
 Since v1.0.4, the survivor is attackable only when you put your mouse on them:
+<br>
 <img width="426" height="240" alt="JESAfter3" src="https://github.com/user-attachments/assets/300bd4e2-45bf-4b03-8e14-809272fe5fa8" />
 
 ## Main features
