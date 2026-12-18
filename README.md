@@ -1,6 +1,13 @@
 # CU: Just Enough Survivors (JES)
 JES is a lightweight mod for the game “Casualties: Unknown”. It introduces 3 new types of survivors that players can encounter during their run, making the world environment more dynamic.
 
+## What's new in v1.0.4?
+Before v1.0.4, players could accidentally hit the survivor when clearing terrain:
+<img width="426" height="240" alt="JESBefore3" src="https://github.com/user-attachments/assets/03c7c504-252d-4dcb-953e-778be274c5b0" />
+
+Since v1.0.4, the survivor is attackable only when you put your mouse on them:
+<img width="426" height="240" alt="JESAfter3" src="https://github.com/user-attachments/assets/300bd4e2-45bf-4b03-8e14-809272fe5fa8" />
+
 ## Main features
 The game will replace corpses in the world with the newly added survivors, with each having a 1/3 chance of spawning. The 3 types of survivors are:
 1. Injured
