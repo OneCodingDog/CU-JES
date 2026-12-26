@@ -17,8 +17,21 @@ namespace JustEnoughSurvivors
             ["adhesivebandage"] = 80f,
             ["rippeddressing"] = 60f,
             ["rag"] = 60f,
+            ["clottingmush"] = 60f, // Not sure
             ["bulbskin"] = 60f,
-            ["musharm"] = 50f
+            ["musharm"] = 50f,
+            ["lrd"] = 300f,
+            ["woundglue"] = 150f, // not sure
+        };
+        // Effective time = 60s
+        private static readonly Dictionary<string, float> AssistHealItems = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["autopump"] = 1.0f,
+            ["bloodbag"] = 0.25f,
+            ["saline"] = 0.25f,
+            ["ringersolution"] = 0.15f,
+            ["bloodcrystalshard"] = 0.1f,
+            ["tourniquet"] = 0.25f,
         };
 
         private static readonly Dictionary<string, float> MoodItemWeights = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase)
@@ -60,6 +73,77 @@ namespace JustEnoughSurvivors
 
             healAmount = Mathf.Max(40f, Mathf.Round(baseHeal * fillRatio));
             return true;
+        }
+
+        public static bool TryGetAssistDecayReduction(Item item, out float reduction)
+        {
+            reduction = 0f;
+            if (item == null || string.IsNullOrEmpty(item.id) || item.GetComponent<BoughtItem>())
+            {
+                return false;
+            }
+
+            if (!AssistHealItems.TryGetValue(item.id, out float baseReduction))
+            {
+                return false;
+            }
+
+            if (item.TryGetComponent<WaterContainerItem>(out var water) && !HasOnlyOriginalFluid(item, water))
+            {
+                return false;
+            }
+
+            float fillRatio = GetFillOrConditionScale(item, out bool hasContent);
+            if (!hasContent)
+            {
+                return false;
+            }
+
+            reduction = Mathf.Clamp01(baseReduction * fillRatio);
+            return true;
+        }
+
+        private static bool HasOnlyOriginalFluid(Item item, WaterContainerItem water)
+        {
+            if (water == null || water.stack == null || water.stack.Count == 0)
+            {
+                return false;
+            }
+
+            if (!(item.Stats is LiquidItemInfo liquidInfo) || liquidInfo.defaultContents == null || liquidInfo.defaultContents.Count == 0)
+            {
+                return false;
+            }
+
+            bool hasMatchingFluid = false;
+            for (int i = 0; i < water.stack.Count; i++)
+            {
+                LiquidStack entry = water.stack[i];
+                if (entry == null || entry.amount <= 0f)
+                {
+                    continue;
+                }
+
+                bool allowed = false;
+                for (int j = 0; j < liquidInfo.defaultContents.Count; j++)
+                {
+                    LiquidStack expected = liquidInfo.defaultContents[j];
+                    if (expected != null && string.Equals(entry.liquidId, expected.liquidId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        allowed = true;
+                        break;
+                    }
+                }
+
+                if (!allowed)
+                {
+                    return false;
+                }
+
+                hasMatchingFluid = true;
+            }
+
+            return hasMatchingFluid;
         }
 
         public static bool TryScoreMoodItem(Item item, out float moodGain)

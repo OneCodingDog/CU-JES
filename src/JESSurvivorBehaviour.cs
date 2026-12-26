@@ -137,6 +137,19 @@ namespace JustEnoughSurvivors
         private static int GetPlayerCharIndex(Body body) => body != null ? body.charType : 0;
 
 
+        private struct AssistBuff
+        {
+            public string ItemId;
+            public float Reduction;
+            public float Remaining;
+            public float OrigCondition;
+            public bool UsesItemDecay;
+            public float RotSpeed;
+        }
+
+        private const float AssistBuffDuration = 60f;
+        private readonly List<AssistBuff> _assistBuffs = new();
+
         public static readonly HashSet<JESSurvivorBehaviour> ListofJES = new();
         private void Awake()
         {
@@ -687,6 +700,8 @@ namespace JustEnoughSurvivors
                 }
             }
 
+            TickAssistBuffs();
+
             if (GraceTimer > 0f)
             {
                 GraceTimer -= Time.deltaTime;
@@ -695,7 +710,7 @@ namespace JustEnoughSurvivors
             {
                 float t = Mathf.Clamp01((EffectiveHP - JESConfig.InjuredInitialHP.Value) / Mathf.Max(JESConfig.InjuredRescueHP.Value - JESConfig.InjuredInitialHP.Value, 1f));
                 float log = Mathf.Lerp(1.0f, 0.5f, Mathf.Log10(1f + 9f * t));
-                float decayRate = JESConfig.InjuredDecayPerSecond.Value * log;
+                float decayRate = JESConfig.InjuredDecayPerSecond.Value * log * (1f - GetAssistDecayReduction());
                 SetInternalHealth(JESCompat.GetHealth(_build) - decayRate * Time.deltaTime);
                 ApplyBloodyVisuals();
             }
@@ -706,6 +721,74 @@ namespace JustEnoughSurvivors
             {
                 HandleDeath(WasAttackedDuringCrisis ? DeathCause.MurderedBeforeRescue : DeathCause.BledOut);
             }
+        }
+
+        private float GetAssistDecayReduction()
+        {
+            float total = 0f;
+            for (int i = 0; i < _assistBuffs.Count; i++)
+            {
+                total += _assistBuffs[i].Reduction;
+            }
+            return Mathf.Clamp01(total);
+        }
+
+        private void TickAssistBuffs()
+        {
+            for (int i = _assistBuffs.Count - 1; i >= 0; i--)
+            {
+                AssistBuff buff = _assistBuffs[i];
+                buff.Remaining -= buff.UsesItemDecay
+                    ? buff.RotSpeed * WorldGeneration.globalDecayRate * Time.deltaTime * 0.01f
+                    : Time.deltaTime;
+                if (buff.Remaining <= 0f)
+                {
+                    _assistBuffs.RemoveAt(i);
+                }
+                else
+                {
+                    _assistBuffs[i] = buff;
+                }
+            }
+        }
+
+        private void DropActiveAssistItems()
+        {
+            if (_assistBuffs.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _assistBuffs.Count; i++)
+            {
+                AssistBuff buff = _assistBuffs[i];
+                if (string.IsNullOrEmpty(buff.ItemId))
+                {
+                    continue;
+                }
+
+                float returnedCond = buff.UsesItemDecay
+                    ? Mathf.Clamp01(buff.Remaining)
+                    : Mathf.Clamp01(buff.OrigCondition * (buff.Remaining / AssistBuffDuration));
+                float minCond = buff.UsesItemDecay ? 0.02f : 0.1f;
+                if (returnedCond < minCond)
+                {
+                    continue;
+                }
+
+                GameObject obj = Utils.Create(buff.ItemId, transform.position, UnityEngine.Random.Range(0f, 360f));
+                if (obj != null && obj.TryGetComponent<Item>(out var dropped))
+                {
+                    if (dropped.TryGetComponent<WaterContainerItem>(out var water))
+                    {
+                        water.UpdateCondition();
+                    }
+                    dropped.SetCondition(returnedCond);
+                    JESPlugin.Log.LogInfo($"[JES-Survivor] Dropped remaining assist item '{buff.ItemId}' (condition={returnedCond:P0}).");
+                }
+            }
+
+            _assistBuffs.Clear();
         }
 
         private void UpdateActiveDepressed(float dist, float encounterRadius)
@@ -1144,36 +1227,69 @@ namespace JustEnoughSurvivors
 
             if (Type == SurvivorType.Injured)
             {
-                if (!JESItemScoring.TryGetMedicalHealAmount(item, out float healAmount))
+                if (JESItemScoring.TryGetMedicalHealAmount(item, out float healAmount))
                 {
-                    _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradergiveitemrefuse", _trader.character));
-                    PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Deny);
-                    return;
+                    _totalItemsGivenCount++;
+                    AbandonmentTimer = 0f;
+                    GraceTimer = JESConfig.InjuredDecayGraceSeconds.Value;
+
+                    if (_build != null)
+                    {
+                        float rescueInternal = VanillaDeadHealthThreshold + JESConfig.InjuredRescueHP.Value;
+                        SetInternalHealth(Mathf.Min(rescueInternal, JESCompat.GetHealth(_build) + healAmount));
+                        ApplyBloodyVisuals();
+                    }
+
+                    Destroy(item.gameObject);
+                    PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Click);
+
+                    if (EffectiveHP >= JESConfig.InjuredRescueHP.Value - 0.5f)
+                    {
+                        CompleteInjuredRescue();
+                    }
+                    else
+                    {
+                        _ambientTalkTimer = UnityEngine.Random.Range(14f, 20f);
+                        _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradergiveitem", _trader.character));
+                        RefreshUI();
+                    }
                 }
-
-                _totalItemsGivenCount++;
-                AbandonmentTimer = 0f;
-                GraceTimer = JESConfig.InjuredDecayGraceSeconds.Value;
-
-                if (_build != null)
+                else if (JESItemScoring.TryGetAssistDecayReduction(item, out float decayReduction))
                 {
-                    float rescueInternal = VanillaDeadHealthThreshold + JESConfig.InjuredRescueHP.Value;
-                    SetInternalHealth(Mathf.Min(rescueInternal, JESCompat.GetHealth(_build) + healAmount));
-                    ApplyBloodyVisuals();
-                }
+                    bool usesItemDecay = string.Equals(item.id, "bloodcrystalshard", StringComparison.OrdinalIgnoreCase);
+                    float origCond = item.TryGetComponent<WaterContainerItem>(out var water)
+                        ? Mathf.Clamp01(water.CurrentTotal / Mathf.Max(1f, water.Capacity))
+                        : Mathf.Clamp01(item.condition);
+                    float rotSpeed = item.Stats != null && item.Stats.rotSpeed > 0f
+                        ? item.Stats.rotSpeed
+                        : (1.666f / 20f);
 
-                Destroy(item.gameObject);
-                PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Click);
+                    _totalItemsGivenCount++;
+                    AbandonmentTimer = 0f;
+                    GraceTimer = JESConfig.InjuredDecayGraceSeconds.Value;
+                    _assistBuffs.Add(new AssistBuff
+                    {
+                        ItemId = item.id,
+                        Reduction = decayReduction,
+                        OrigCondition = origCond,
+                        UsesItemDecay = usesItemDecay,
+                        RotSpeed = rotSpeed,
+                        Remaining = usesItemDecay ? origCond : AssistBuffDuration
+                    });
+                    string durationText = usesItemDecay ? $"vanilla decay, cond={origCond:P0}" : $"{AssistBuffDuration:F0}s";
+                    JESPlugin.Log.LogInfo($"[JES-Survivor] Injured survivor received assist item '{item.id}' (-{decayReduction:P0} decay, {durationText}, total=-{GetAssistDecayReduction():P0}).");
 
-                if (EffectiveHP >= JESConfig.InjuredRescueHP.Value - 0.5f)
-                {
-                    CompleteInjuredRescue();
-                }
-                else
-                {
+                    Destroy(item.gameObject);
+                    PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Click);
+
                     _ambientTalkTimer = UnityEngine.Random.Range(14f, 20f);
                     _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradergiveitem", _trader.character));
                     RefreshUI();
+                }
+                else
+                {
+                    _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradergiveitemrefuse", _trader.character));
+                    PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Deny);
                 }
             }
             else if (Type == SurvivorType.Depressed)
@@ -1447,6 +1563,7 @@ namespace JustEnoughSurvivors
             State = EncounterState.Rescued;
             EverRescued = true;
             StopBleedParticles();
+            DropActiveAssistItems();
 
             if (_build != null)
             {
@@ -1565,6 +1682,7 @@ namespace JustEnoughSurvivors
                 }
                 _trader.DropInventory();
             }
+            DropActiveAssistItems();
 
             if (cause == DeathCause.Suicide)
             {
