@@ -693,7 +693,10 @@ namespace JustEnoughSurvivors
             }
             else if (_build != null)
             {
-                SetInternalHealth(JESCompat.GetHealth(_build) - JESConfig.InjuredDecayPerSecond.Value * Time.deltaTime);
+                float t = Mathf.Clamp01((EffectiveHP - JESConfig.InjuredInitialHP.Value) / Mathf.Max(JESConfig.InjuredRescueHP.Value - JESConfig.InjuredInitialHP.Value, 1f));
+                float log = Mathf.Lerp(1.0f, 0.5f, Mathf.Log10(1f + 9f * t));
+                float decayRate = JESConfig.InjuredDecayPerSecond.Value * log;
+                SetInternalHealth(JESCompat.GetHealth(_build) - decayRate * Time.deltaTime);
                 ApplyBloodyVisuals();
             }
 
