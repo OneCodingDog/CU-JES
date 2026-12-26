@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
@@ -21,18 +22,41 @@ namespace JustEnoughSurvivors.Patches
 
         [HarmonyPatch(typeof(TraderScript), "OnWillRenderObject")]
         [HarmonyPrefix]
-        public static void OnWillRenderObjectPrefix(TraderScript __instance, out RenderState __state)
+        public static bool OnWillRenderObjectPrefix(TraderScript __instance, out RenderState __state)
         {
             __state = default;
+           
             if (!Application.isPlaying || __instance == null)
             {
-                return;
+                return true;
             }
 
             var jes = __instance.GetComponent<JESSurvivorBehaviour>();
+
+            if (JESCarryManager.isCarrying)
+            {
+                if (jes == JESCarryManager.currentCarrying)
+                {
+                    return false;  
+                }
+                
+            }
+
             if (jes == null || jes.Type == SurvivorType.Camper)
             {
-                return;
+                return true;
+            }
+            JESRagdoll ragdoll = jes.GetComponent<JESRagdoll>();
+            if (ragdoll != null && (ragdoll.IsRagdolled || ragdoll.IsDeadSettled))
+            {
+                if (ragdoll.IsRagdolled && ragdoll.IsInWater && jes.State != EncounterState.Dead && !__instance.hostile &&
+                    PlayerCamera.main != null && PlayerCamera.main.body != null &&
+                    Vector2.Distance(__instance.transform.position, PlayerCamera.main.body.transform.position) < 6f)
+                {
+                    PlayerCamera.main.currentTrader = __instance;
+                    PlayerCamera.main.lastTrader = __instance;
+                }
+                return false;
             }
 
             __state.HadJes = true;
@@ -61,6 +85,7 @@ namespace JustEnoughSurvivors.Patches
             {
                 jes.OnVanillaDeathThresholdReached();
             }
+            return true;
         }
 
         [HarmonyPatch(typeof(TraderScript), "OnWillRenderObject")]
@@ -306,6 +331,33 @@ namespace JustEnoughSurvivors.Patches
         {
             var jes = __instance != null ? __instance.GetComponent<JESSurvivorBehaviour>() : null;
             jes?.TrimInventoryForJes();
+        }
+
+        [HarmonyPatch(typeof(TraderScript), nameof(TraderScript.OnUse))]
+        [HarmonyPrefix]
+        public static bool CarryBlockOpenMenu(TraderScript __instance)
+        {
+            if (JESCarryManager.isCarrying)
+            {
+                JESPlugin.Log.LogInfo("[JES-TraderPatches] Can't open trader menu while carrying a survivor");
+                return false;
+            }
+            return true;
+        }
+        [HarmonyPatch(typeof(WorldGeneration), nameof(WorldGeneration.Clear))]
+        [HarmonyPrefix]
+        public static void WorldClearPrefix(WorldGeneration __instance)
+        {
+            if (JESCarryManager.isCarrying)
+            {
+                JESCarryManager.StopCarring(true);
+            }
+        }
+        [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.HandleInput))]
+        [HarmonyPostfix]
+        public static void HandleInputPostFix(PlayerCamera __instance)
+        {
+            JESCarryManager.HandleThrowInput(__instance);
         }
     }
 }

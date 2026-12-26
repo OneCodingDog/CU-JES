@@ -42,6 +42,15 @@ namespace JustEnoughSurvivors
         public static ConfigEntry<int> CamperMaxLootItems { get; private set; }
         public static ConfigEntry<bool> AllowJesFirearmLoot { get; private set; }
 
+        // Carry
+        public static ConfigEntry<float> InjuredExpieWeight {get; private set; }
+        public static ConfigEntry<float> InjuredMilkyWeight { get; private set; }
+        public static ConfigEntry<float> InjuredDuneWeight { get; private set; }
+        public static ConfigEntry<float> InjuredCustomNPCWeight { get; private set; }
+        public static ConfigEntry<float> CarrySafeImpactSpeed { get; private set; }
+        public static ConfigEntry<float> CarryImpactDamagePerSpeed { get; private set; }
+        public static ConfigEntry<float> CarryDrowningDrainPerSecond { get; private set; }
+
         // Debug
         public static ConfigEntry<bool> DebugDialoguePrefix { get; private set; }
 
@@ -108,6 +117,14 @@ namespace JustEnoughSurvivors
             AllowJesFirearmLoot = config.Bind("Loot", "AllowJesFirearmLoot", false,
                 "Whether JES survivors may keep guaranteed firearms (pistol/rifle/shotgun) in inventory.");
 
+            InjuredExpieWeight = config.Bind("Carrying", "InjuredExpieWeight", 9.0f, "The weight of expie when carrying by the player.");
+            InjuredMilkyWeight = config.Bind("Carrying", "InjuredMilkyWeight", 8.5f, "The weight of milky when carrying by the player.");
+            InjuredDuneWeight = config.Bind("Carrying", "InjuredDuneWeight", 10.0f, "The weight of dune when carrying by the player.");
+            InjuredCustomNPCWeight = config.Bind("Carrying", "InjuredCustomNPCWeight", 9.0f, "The weight of customized npc (if any) when carrying by the player.");
+            CarrySafeImpactSpeed = config.Bind("Carrying", "SafeImpactSpeed", 25.0f, "Minimum ragdoll collision speed before a dropped or thrown survivor takes impact damage.");
+            CarryImpactDamagePerSpeed = config.Bind("Carrying", "ImpactDamagePerSpeed", 3.0f, "HP damage dealt per unit of impact speed above SafeImpactSpeed.");
+            CarryDrowningDrainPerSecond = config.Bind("Carrying", "DrowningDrainPerSecond", 3.0f, "Additional HP lost per second while a ragdolled survivor's head is submerged in fluid.");
+            
             DebugDialoguePrefix = config.Bind("Debug", "DebugDialoguePrefix", false,
                 "Prefix customized JES dialogue lines with '[JES] ' for easy in-game debugging.");
         }

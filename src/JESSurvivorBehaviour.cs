@@ -95,6 +95,18 @@ namespace JustEnoughSurvivors
         private int _totalItemsGivenCount;
         private string _lastPleaLine;
         private bool _duneCollapsedNearDeath;
+        private DeathCause _lastDeathCause;
+        private string _lastDeathDetail;
+        private const float FloorBloodInterval = 0.35f;
+        private const float FloorBloodLifetime = 60f;
+        private const int MaxStainsPerTile = 3;
+        private static GameObject _groundBleedPrefab;
+
+        private Component _bleedPart;
+        private float _lastBleedRate = -1f;
+        private float _floorBloodTimer;
+        private Vector2Int _lastBloodBlock = new Vector2Int(int.MinValue, int.MinValue);
+        private int _sameBlockBloodCount;
 
         public float EffectiveHP => _build != null ? Mathf.Max(0f, JESCompat.GetHealth(_build) - VanillaDeadHealthThreshold) : 0f;
         public bool IsDune => _trader != null && _trader.character == 2;
@@ -111,7 +123,8 @@ namespace JustEnoughSurvivors
             Type == SurvivorType.Injured &&
             IsPreRescueCrisis &&
             !IsDuneProvoked &&
-            State != EncounterState.Dead;
+            State != EncounterState.Dead &&
+            !(TryGetComponent<JESRagdoll>(out var ragdoll) && (ragdoll.IsDeadSettled || (ragdoll.IsRagdolled && !ragdoll.IsInWater)));
 
         public bool IsFightBackDisabled =>
             (Type == SurvivorType.Injured || Type == SurvivorType.Depressed) && !IsDuneFightingBack;
@@ -233,6 +246,7 @@ namespace JustEnoughSurvivors
                     _trader.reputation = 60f;
                     StandAmountRef(_trader) = 0f;
                     ApplyBloodyVisuals();
+                    InitBleedParticles();
                 }
             }
             else if (Type == SurvivorType.Depressed)
@@ -299,6 +313,145 @@ namespace JustEnoughSurvivors
                 mat.SetFloat("_SkinDamage", Mathf.Lerp(95f, 15f, ratio));
             }
         }
+
+        private void InitBleedParticles()
+        {
+            if (_bleedPart != null || _trader == null || _trader.torso == null)
+            {
+                return;
+            }
+
+            UnityEngine.Object prefab = Resources.Load("BleedParticle");
+            if (prefab == null)
+            {
+                return;
+            }
+
+            GameObject go = (GameObject)Instantiate(prefab, _trader.torso);
+            go.transform.localPosition = Vector3.zero;
+            if (go.TryGetComponent<BleedParticle>(out var bleedScript))
+            {
+                bleedScript.enabled = false;
+                Destroy(bleedScript);
+            }
+
+            if (_trader.torso.TryGetComponent<SpriteRenderer>(out var torsoSr) &&
+                go.TryGetComponent<Renderer>(out var psr))
+            {
+                psr.sortingOrder = torsoSr.sortingOrder + 1;
+            }
+
+            _bleedPart = JESCompat.GetParticleSystem(go);
+            SetBleedRate(0f);
+        }
+
+        private void UpdateBleedParticles(float dist, float encounterRadius)
+        {
+            if (_bleedPart == null)
+            {
+                return;
+            }
+
+            bool carried = JESCarryManager.currentCarrying == this;
+            bool activeInRange = Type == SurvivorType.Injured && State == EncounterState.Active && (carried || dist <= encounterRadius);
+            bool inFluid = _trader != null && _trader.torso != null && FluidManager.main != null && WorldGeneration.world != null &&
+                           FluidManager.main.WaterInfo(WorldGeneration.world.WorldToBlockPos(_trader.torso.position)).type > 0;
+            if (!activeInRange || inFluid)
+            {
+                _floorBloodTimer = 0f;
+                SetBleedRate(0f);
+                return;
+            }
+
+            float missingRatio = 1f - Mathf.Clamp01(EffectiveHP / Mathf.Max(1f, JESConfig.InjuredRescueHP.Value));
+            float rate = Mathf.Lerp(6f, 16f, missingRatio) * (carried ? 1.5f : 1f);
+            SetBleedRate(rate);
+
+            _floorBloodTimer += Time.deltaTime;
+            if (_floorBloodTimer >= FloorBloodInterval)
+            {
+                _floorBloodTimer = 0f;
+                TrySpawnFloorBloodStain();
+            }
+        }
+
+        private void TrySpawnFloorBloodStain()
+        {
+            if (_trader == null || _trader.torso == null || WorldGeneration.world == null)
+            {
+                return;
+            }
+
+            if (_groundBleedPrefab == null)
+            {
+                _groundBleedPrefab = Resources.Load<GameObject>("Special/blockblood");
+                if (_groundBleedPrefab == null)
+                {
+                    return;
+                }
+            }
+
+            Vector2 origin = (Vector2)_trader.torso.position + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0f);
+            RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.down, 8f, LayerMask.GetMask("Ground"));
+            if (hit.collider == null)
+            {
+                return;
+            }
+
+            Vector2 blockSample = hit.point + Vector2.down * 0.25f;
+            if (WorldGeneration.world.GetBlock(blockSample) == 0 || WorldGeneration.world.GetBlock(blockSample + Vector2.up) != 0)
+            {
+                return;
+            }
+
+            if (FluidManager.main != null &&
+                FluidManager.main.WaterInfo(WorldGeneration.world.WorldToBlockPos(blockSample + Vector2.up)).type > 0)
+            {
+                return;
+            }
+
+            Vector2Int blockPos = WorldGeneration.world.WorldToBlockPos(blockSample);
+            if (blockPos == _lastBloodBlock)
+            {
+                if (_sameBlockBloodCount >= MaxStainsPerTile)
+                {
+                    return;
+                }
+                _sameBlockBloodCount++;
+            }
+            else
+            {
+                _lastBloodBlock = blockPos;
+                _sameBlockBloodCount = 1;
+            }
+
+            GameObject obj = Instantiate(_groundBleedPrefab, WorldGeneration.world.BlockToWorldPos(blockPos), Quaternion.identity);
+            obj.AddComponent<GroundBlood>();
+            obj.transform.localScale = new Vector2(UnityEngine.Random.Range(0.7f, 1.3f), UnityEngine.Random.Range(0.94f, 1.06f));
+            if (obj.TryGetComponent<SpriteRenderer>(out var sr))
+            {
+                sr.flipX = UnityEngine.Random.value > 0.5f;
+                sr.color = new Color(sr.color.r, sr.color.g, sr.color.b, UnityEngine.Random.Range(0.3f, 0.85f));
+            }
+            Destroy(obj, FloorBloodLifetime);
+        }
+
+        private void SetBleedRate(float rate)
+        {
+            if (_bleedPart == null)
+            {
+                return;
+            }
+            if (Mathf.Abs(rate - _lastBleedRate) < 0.25f && !(rate == 0f && _lastBleedRate != 0f))
+            {
+                return;
+            }
+
+            _lastBleedRate = rate;
+            JESCompat.SetParticleEmissionRate(_bleedPart, rate);
+        }
+
+        private void StopBleedParticles() => SetBleedRate(0f);
 
         private void Update()
         {
@@ -411,6 +564,11 @@ namespace JustEnoughSurvivors
         {
             ListofJES.Remove(this);
 
+            if (JESCarryManager.currentCarrying == this)
+            {
+                JESCarryManager.StopCarring(isWorldClear: true);
+            }
+
             if (!_initialized || State == EncounterState.Dead || Type == SurvivorType.Camper ||
                 _build == null || !gameObject.scene.isLoaded)
             {
@@ -452,7 +610,7 @@ namespace JustEnoughSurvivors
                         ? JESLocalization.PickVanillaCharacterLine("lastmoments", _trader.character)
                         : JESLocalization.GetDialogue("Injured_Call_Help", NpcCharIndex);
                     _trader.talker.Talk(line, null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Injured survivor activated (HP={EffectiveHP:F0}): \"{line}\"");
+                    JESPlugin.Log?.LogInfo($"[JES-Survivor] Injured survivor activated (HP={EffectiveHP:F0}): \"{line}\"");
                 }
             }
             else if (Type == SurvivorType.Depressed)
@@ -463,7 +621,7 @@ namespace JustEnoughSurvivors
                     string key = NpcMood <= -75f ? "miserable" : "depressed";
                     string line = JESLocalization.PickVanillaCharacterLine(key, _trader.character);
                     _trader.talker.Talk(line, null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Depressed survivor activated (Mood={NpcMood:F1}): \"{line}\"");
+                    JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed survivor activated (Mood={NpcMood:F1}): \"{line}\"");
                 }
             }
         }
@@ -497,7 +655,7 @@ namespace JustEnoughSurvivors
                             ? JESLocalization.PickVanillaCharacterLine("cantBreathe", _trader.character)
                             : JESLocalization.GetDialogue("Injured_Request_Meds", NpcCharIndex);
                         _trader.talker.Talk(line);
-                        JESPlugin.Log?.LogInfo($"[JES] Injured survivor requested meds: \"{line}\"");
+                        JESPlugin.Log?.LogInfo($"[JES-Survivor] Injured survivor requested meds: \"{line}\"");
                     }
                     else if (HasRequestedMeds)
                     {
@@ -510,7 +668,7 @@ namespace JustEnoughSurvivors
                             string line = PickInjuredPleaLine(isCritical);
                             _lastPleaLine = line;
                             _trader.talker.Talk(line);
-                            JESPlugin.Log?.LogInfo($"[JES] Injured survivor desperate plea (HP={EffectiveHP:F0}, critical={isCritical}): \"{line}\"");
+                            JESPlugin.Log?.LogInfo($"[JES-Survivor] Injured survivor desperate plea (HP={EffectiveHP:F0}, critical={isCritical}): \"{line}\"");
                             _ambientTalkTimer = isCritical ? UnityEngine.Random.Range(9f, 13f) : UnityEngine.Random.Range(14f, 20f);
                         }
                     }
@@ -538,6 +696,8 @@ namespace JustEnoughSurvivors
                 SetInternalHealth(JESCompat.GetHealth(_build) - JESConfig.InjuredDecayPerSecond.Value * Time.deltaTime);
                 ApplyBloodyVisuals();
             }
+
+            UpdateBleedParticles(dist, encounterRadius);
 
             if (_build != null && JESCompat.GetHealth(_build) <= VanillaDeadHealthThreshold)
             {
@@ -673,7 +833,7 @@ namespace JustEnoughSurvivors
                 {
                     string line = JESLocalization.PickVanillaCharacterLine("bigpain", _trader.character);
                     _trader.talker.Talk(line, null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Rescued survivor attacked (HP={EffectiveHP:F0}): \"{line}\"");
+                    JESPlugin.Log?.LogInfo($"[JES-Survivor] Rescued survivor attacked (HP={EffectiveHP:F0}): \"{line}\"");
                 }
                 return;
             }
@@ -703,7 +863,7 @@ namespace JustEnoughSurvivors
                 {
                     string line = JESLocalization.PickVanillaCharacterLine("bigpain", _trader.character);
                     _trader.talker.Talk(line, null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Injured survivor attacked (hits={CrisisHitCount}/{InjuredMurderHitThreshold}, HP={EffectiveHP:F0}/{JESConfig.InjuredRescueHP.Value:F0}): \"{line}\"");
+                    JESPlugin.Log?.LogInfo($"[JES-Survivor] Injured survivor attacked (hits={CrisisHitCount}/{InjuredMurderHitThreshold}, HP={EffectiveHP:F0}/{JESConfig.InjuredRescueHP.Value:F0}): \"{line}\"");
                     if (_hurtMedsCoroutine != null)
                     {
                         StopCoroutine(_hurtMedsCoroutine);
@@ -745,10 +905,72 @@ namespace JustEnoughSurvivors
                 {
                     string line = JESLocalization.PickVanillaCharacterLine("selfharm", _trader.character);
                     _trader.talker.Talk(line, null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Depressed survivor attacked (HP={EffectiveHP:F0}, Mood={NpcMood:F1}): \"{line}\"");
+                    JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed survivor attacked (HP={EffectiveHP:F0}, Mood={NpcMood:F1}): \"{line}\"");
                 }
                 RefreshUI();
             }
+        }
+
+        public void ApplyImpactDamage(float damage, float impactSpeed, bool wasThrown = false)
+        {
+            if (!_initialized || State == EncounterState.Dead || Type != SurvivorType.Injured || _build == null || damage <= 0f)
+            {
+                return;
+            }
+
+            SetInternalHealth(JESCompat.GetHealth(_build) - damage);
+            ApplyBloodyVisuals();
+            JESPlugin.Log.LogInfo($"[JES-Survivor] Injured survivor took {damage:F1} landing impact damage (speed={impactSpeed:F1}, HP={EffectiveHP:F0}, thrown={wasThrown}).");
+
+            if (JESCompat.GetHealth(_build) <= VanillaDeadHealthThreshold)
+            {
+                CrisisHitCount += wasThrown ? 3 : 1;
+                WasAttackedDuringCrisis = true;
+                _lastDeathDetail = wasThrown ? "ThrownImpact" : "FallImpact";
+                HandleDeath(DeathCause.MurderedBeforeRescue);
+                return;
+            }
+
+            if (wasThrown)
+            {
+                CrisisHitCount += 2;
+            }
+            OnAttackedByPlayer();
+        }
+
+        public void ApplyDrowningDrain(float extraDamage)
+        {
+            if (!_initialized || State == EncounterState.Dead || Type != SurvivorType.Injured || _build == null || extraDamage <= 0f || _trader.character == 2)
+            {
+                return;
+            }
+            //JESPlugin.Log.LogInfo($"[JES-Survivor] Applied {extraDamage:1F} to the drowning survivor");
+            SetInternalHealth(JESCompat.GetHealth(_build) - extraDamage);
+            ApplyBloodyVisuals();
+
+            if (JESCompat.GetHealth(_build) <= VanillaDeadHealthThreshold)
+            {
+                HandleDeath(WasAttackedDuringCrisis ? DeathCause.MurderedBeforeRescue : DeathCause.BledOut);
+            }
+        }
+
+        public void KillByThrownTrap(string trapName)
+        {
+            if (!_initialized || State == EncounterState.Dead || Type != SurvivorType.Injured)
+            {
+                return;
+            }
+
+            WasAttackedDuringCrisis = true;
+            _lastDeathDetail = $"Trap:{trapName}";
+            JESPlugin.Log.LogInfo($"[JES-Survivor] Injured survivor killed by trap '{trapName}'.");
+            Sound.Play("gore", transform.position);
+            GameObject blood = Resources.Load("BloodExplosion") as GameObject;
+            if (blood != null)
+            {
+                Instantiate(blood, transform.position, Quaternion.identity);
+            }
+            HandleDeath(DeathCause.MurderedBeforeRescue);
         }
 
         public void ProvokeDune()
@@ -799,7 +1021,7 @@ namespace JustEnoughSurvivors
                 if (firstProvoke)
                 {
                     _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradercombat", _trader.character), null, true);
-                    JESPlugin.Log?.LogInfo($"[JES] Dune provoked (State={State}, HP={EffectiveHP:F0}); fighting back!");
+                    JESPlugin.Log?.LogInfo($"[JES-Survivor] Dune provoked (State={State}, HP={EffectiveHP:F0}); fighting back!");
                 }
             }
         }
@@ -821,7 +1043,7 @@ namespace JustEnoughSurvivors
             if (!_duneCollapsedNearDeath)
             {
                 _duneCollapsedNearDeath = true;
-                JESPlugin.Log?.LogInfo($"[JES] Provoked Dune dropped to near-death HP (HP={EffectiveHP:F0}); stopped attacking without begging for mercy.");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Provoked Dune dropped to near-death HP (HP={EffectiveHP:F0}); stopped attacking without begging for mercy.");
             }
         }
 
@@ -873,7 +1095,7 @@ namespace JustEnoughSurvivors
                 HasRequestedMeds = true;
                 string line = JESLocalization.GetDialogue("Injured_Request_Meds_Hurt", NpcCharIndex);
                 _trader.talker.Talk(line, null, true);
-                JESPlugin.Log?.LogInfo($"[JES] Injured survivor hurt-meds prompt: \"{line}\"");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Injured survivor hurt-meds prompt: \"{line}\"");
             }
         }
 
@@ -1021,7 +1243,7 @@ namespace JustEnoughSurvivors
                 NpcMood = Mathf.Clamp(NpcMood + gain, -100f, 100f);
                 body?.skills?.AddExp(2, 1.5f);
 
-                JESPlugin.Log?.LogInfo($"[JES] Depressed Talk succeeded (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, gain=+{gain:F1}, npcMood={NpcMood:F1}).");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed Talk succeeded (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, gain=+{gain:F1}, npcMood={NpcMood:F1}).");
 
                 if (NpcMood > JESConfig.DepressedRescueMoodThreshold.Value)
                 {
@@ -1039,7 +1261,7 @@ namespace JustEnoughSurvivors
                 GraceTimer = Mathf.Max(GraceTimer, 4f);
                 NpcMood = Mathf.Clamp(NpcMood - loss, -100f, 100f);
 
-                JESPlugin.Log?.LogInfo($"[JES] Depressed Talk failed (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, loss=-{loss:F1}, npcMood={NpcMood:F1}).");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed Talk failed (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, loss=-{loss:F1}, npcMood={NpcMood:F1}).");
 
                 if (NpcMood <= -100f)
                 {
@@ -1119,7 +1341,7 @@ namespace JustEnoughSurvivors
                 }
                 Sound.Play("combine", transform.position);
 
-                JESPlugin.Log?.LogInfo($"[JES] Depressed Hug succeeded (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, gain=+{gain:F1}, npcMood={NpcMood:F1}).");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed Hug succeeded (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, gain=+{gain:F1}, npcMood={NpcMood:F1}).");
 
                 if (NpcMood > JESConfig.DepressedRescueMoodThreshold.Value)
                 {
@@ -1135,15 +1357,23 @@ namespace JustEnoughSurvivors
             {
                 float loss = UnityEngine.Random.Range(4f, 8f);
                 NpcMood = Mathf.Clamp(NpcMood - loss, -100f, 100f);
-                if (body != null && body.charType != 2)
+                if (body != null)
                 {
-                    body.happiness -= 2.5f;
+                    float beforeHappy = body.happiness;
+                    float beforeTotal = body.totalHappiness;
+                    float beforeTrauma = body.traumaAmount;
+                    float beforeSick = body.sicknessAmount;
+                    if (body.charType != 2)
+                    {
+                        body.happiness -= 2.5f;
+                    }
+                    LogPlayerMoodPenalty(body, "DepressedHugFailed", beforeHappy, beforeTotal, beforeTrauma, beforeSick);
                 }
                 _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("traderhugfail", _trader.character));
                 Sound.Play("BSSwing1", transform.position);
                 _trader.hostility = 0f;
 
-                JESPlugin.Log?.LogInfo($"[JES] Depressed Hug failed (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, loss=-{loss:F1}, npcMood={NpcMood:F1}).");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed Hug failed (chance={successChance:P0}, INT={playerInt}, playerMood={playerMood:F1}, loss=-{loss:F1}, npcMood={NpcMood:F1}).");
 
                 if (NpcMood <= -100f)
                 {
@@ -1167,10 +1397,18 @@ namespace JustEnoughSurvivors
             WasAttackedDuringCrisis = true;
 
             Body body = PlayerBody;
-            if (body != null && body.charType != 2)
+            if (body != null)
             {
-                body.happiness -= 5f;
-                body.traumaAmount += 5f;
+                float beforeHappy = body.happiness;
+                float beforeTotal = body.totalHappiness;
+                float beforeTrauma = body.traumaAmount;
+                float beforeSick = body.sicknessAmount;
+                if (body.charType != 2)
+                {
+                    body.happiness -= 5f;
+                    body.traumaAmount += 5f;
+                }
+                LogPlayerMoodPenalty(body, "ThreatenDepressed", beforeHappy, beforeTotal, beforeTrauma, beforeSick);
             }
 
             float drop = 25f;
@@ -1188,7 +1426,7 @@ namespace JustEnoughSurvivors
             NpcMood = Mathf.Clamp(NpcMood - drop, -100f, 100f);
             PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.MiniClick);
 
-            JESPlugin.Log?.LogInfo($"[JES] Depressed survivor threatened (drop=-{drop:F0}, npcMood={NpcMood:F1}).");
+            JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed survivor threatened (drop=-{drop:F0}, npcMood={NpcMood:F1}).");
 
             if (NpcMood <= -100f)
             {
@@ -1205,6 +1443,7 @@ namespace JustEnoughSurvivors
         {
             State = EncounterState.Rescued;
             EverRescued = true;
+            StopBleedParticles();
 
             if (_build != null)
             {
@@ -1224,7 +1463,7 @@ namespace JustEnoughSurvivors
                 _trader.standTarget = 0.95f;
                 string line = JESLocalization.GetDialogue("D3_Successful_Rescue", NpcCharIndex);
                 _trader.talker?.Talk(line, null, true);
-                JESPlugin.Log?.LogInfo($"[JES] Injured survivor rescued (HP={EffectiveHP:F0}/{JESConfig.InjuredRescueHP.Value:F0}): \"{line}\"");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Injured survivor rescued (HP={EffectiveHP:F0}/{JESConfig.InjuredRescueHP.Value:F0}): \"{line}\"");
 
                 Material mat = MatRef(_trader);
                 if (mat != null)
@@ -1272,7 +1511,7 @@ namespace JustEnoughSurvivors
                 _trader.standTarget = 0.95f;
                 string line = JESLocalization.GetDialogue("A1_Soothing_Success", NpcCharIndex);
                 _trader.talker?.Talk(line, null, true);
-                JESPlugin.Log?.LogInfo($"[JES] Depressed survivor rescued (Mood={NpcMood:F1}): \"{line}\"");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed survivor rescued (Mood={NpcMood:F1}): \"{line}\"");
             }
 
             if (PlayerBody != null)
@@ -1302,6 +1541,12 @@ namespace JustEnoughSurvivors
             IsCommittingSuicide = false;
 
             State = EncounterState.Dead;
+            _lastDeathCause = cause;
+            StopBleedParticles();
+            if (JESCarryManager.currentCarrying == this)
+            {
+                JESCarryManager.StopCarring();
+            }
             DiedFromAbandonment = cause == DeathCause.Abandoned;
             DiedFromIndirectSuicide = cause == DeathCause.Suicide && WasAttackedDuringCrisis;
             DiedFromMurderBeforeRescue = cause == DeathCause.MurderedBeforeRescue;
@@ -1342,7 +1587,7 @@ namespace JustEnoughSurvivors
                     : Locale.GetBuilding("corpsedsc");
             }
 
-            JESPlugin.Log?.LogInfo($"[JES] {Type} survivor died (cause={cause}, indirect={DiedFromIndirectSuicide}, nearby={PlayerBody != null && Vector2.Distance(transform.position, PlayerBody.transform.position) <= JESConfig.EncounterRadiusTiles.Value + 2f}).");
+            JESPlugin.Log?.LogInfo($"[JES-Survivor] {Type} survivor died (cause={cause}, indirect={DiedFromIndirectSuicide}, nearby={PlayerBody != null && Vector2.Distance(transform.position, PlayerBody.transform.position) <= JESConfig.EncounterRadiusTiles.Value + 2f}).");
 
             var usable = GetComponent<UsableObject>();
             if (usable != null)
@@ -1385,7 +1630,7 @@ namespace JustEnoughSurvivors
                 case DeathCause.BledOut:
                     if (playerNearby)
                     {
-                        ApplyCorpseMoodDrop(body);
+                        ApplyCorpseMoodDrop(body, "BledOut");
                         if (_totalItemsGivenCount > 0)
                         {
                             SpeakPlayerLine(body, JESLocalization.GetDialogue("D3_Too_Late", GetPlayerCharIndex(body)));
@@ -1404,7 +1649,7 @@ namespace JustEnoughSurvivors
                 case DeathCause.Abandoned:
                     if (playerNearby)
                     {
-                        ApplyCorpseMoodDrop(body);
+                        ApplyCorpseMoodDrop(body, "Abandoned");
                         SpeakPlayerLine(body, JESLocalization.GetDialogue("E2_Return_See_Dead", GetPlayerCharIndex(body)));
                     }
                     else
@@ -1429,7 +1674,7 @@ namespace JustEnoughSurvivors
                         }
                         else
                         {
-                            ApplyCorpseMoodDrop(body);
+                            ApplyCorpseMoodDrop(body, "Suicide");
                             StartCoroutine(DelayedCorpseSightTalk(body));
                         }
                     }
@@ -1511,7 +1756,7 @@ namespace JustEnoughSurvivors
                 _trader.items = kept;
             }
 
-            JESPlugin.Log?.LogInfo($"[JES] Trimmed {Type} ({JESLocalization.GetCharacterName(NpcCharIndex)}) inventory: {before} -> {_trader.items.Count} items.");
+            JESPlugin.Log?.LogInfo($"[JES-Survivor] Trimmed {Type} ({JESLocalization.GetCharacterName(NpcCharIndex)}) inventory: {before} -> {_trader.items.Count} items.");
         }
 
         private void BeginSuicideSequence()
@@ -1545,7 +1790,7 @@ namespace JustEnoughSurvivors
 
         private IEnumerator SuicideSequenceCoroutine()
         {
-            JESPlugin.Log?.LogInfo($"[JES] Depressed survivor began suicide sequence (Mood={NpcMood:F1}, indirect={WasAttackedDuringCrisis}).");
+            JESPlugin.Log?.LogInfo($"[JES-Survivor] Depressed survivor began suicide sequence (Mood={NpcMood:F1}, indirect={WasAttackedDuringCrisis}).");
 
             if (_trader != null)
             {
@@ -1632,8 +1877,46 @@ namespace JustEnoughSurvivors
             }
         }
 
-        private void ApplyMurderEffects(Body body, bool isBetrayal)
+        private static void LogPlayerMoodPenalty(Body body, string cause, float beforeHappy, float beforeTotal, float beforeTrauma, float beforeSick)
         {
+            if (body == null)
+            {
+                return;
+            }
+
+            if (body.charType == 2)
+            {
+                JESPlugin.Log.LogInfo($"[JES-Survivor] Player mood penalty skipped (player=Dune, cause={cause}).");
+                return;
+            }
+
+            float dHappy = body.happiness - beforeHappy;
+            float dTotal = body.totalHappiness - beforeTotal;
+            float dTrauma = body.traumaAmount - beforeTrauma;
+            float dSick = body.sicknessAmount - beforeSick;
+            JESPlugin.Log.LogInfo(
+                $"[JES-Survivor] Player mood penalty (cause={cause}): happiness {dHappy:+0.0;-0.0;0.0} ({beforeHappy:F1}->{body.happiness:F1}), " +
+                $"totalMood {dTotal:+0.0;-0.0;0.0} ({beforeTotal:F1}->{body.totalHappiness:F1}), " +
+                $"trauma {dTrauma:+0.0;-0.0;0.0}, sickness {dSick:+0.0;-0.0;0.0}.");
+        }
+
+        private void ApplyMurderEffects(Body body, bool isBetrayal, bool isReturnSight = false)
+        {
+            float beforeHappy = body.happiness;
+            float beforeTotal = body.totalHappiness;
+            float beforeTrauma = body.traumaAmount;
+            float beforeSick = body.sicknessAmount;
+
+            string cause = isBetrayal ? "BetrayalKill" : "MurderedBeforeRescue";
+            if (!isBetrayal && !string.IsNullOrEmpty(_lastDeathDetail))
+            {
+                cause += $" ({_lastDeathDetail})";
+            }
+            if (isReturnSight)
+            {
+                cause += " [ReturnSight]";
+            }
+
             if (isBetrayal)
             {
                 if (body.charType != 2)
@@ -1648,9 +1931,10 @@ namespace JustEnoughSurvivors
                     }
                     body.StartCoroutine(body.Cry());
                 }
+                LogPlayerMoodPenalty(body, cause, beforeHappy, beforeTotal, beforeTrauma, beforeSick);
                 string line = JESLocalization.GetDialogue("Betrayal_Kill", GetPlayerCharIndex(body));
                 SpeakPlayerLine(body, line);
-                JESPlugin.Log?.LogInfo($"[JES] Player betrayal kill line: \"{line}\"");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Player betrayal kill line: \"{line}\"");
             }
             else
             {
@@ -1662,17 +1946,23 @@ namespace JustEnoughSurvivors
                     body.sicknessAmount += 30f * (body.mindWipe ? 0.5f : 1f);
                     body.StartCoroutine(body.Cry());
                 }
+                LogPlayerMoodPenalty(body, cause, beforeHappy, beforeTotal, beforeTrauma, beforeSick);
 
                 string lineKey = wasLowMood ? "seecorpsesuicidal" : "murderregret";
                 SpeakPlayerLines(body, Locale.GetCharacter(lineKey));
-                JESPlugin.Log?.LogInfo($"[JES] Player murder reaction ({lineKey}, wasLowMood={wasLowMood}).");
+                JESPlugin.Log?.LogInfo($"[JES-Survivor] Player murder reaction ({lineKey}, wasLowMood={wasLowMood}).");
             }
 
             JESCompat.TryUnlockAchievement("MYSURVIVALOVERYOURS");
         }
 
-        private void ApplyIndirectSuicideMoodPenalty(Body body)
+        private void ApplyIndirectSuicideMoodPenalty(Body body, bool isReturnSight = false)
         {
+            float beforeHappy = body.happiness;
+            float beforeTotal = body.totalHappiness;
+            float beforeTrauma = body.traumaAmount;
+            float beforeSick = body.sicknessAmount;
+
             if (body.charType != 2)
             {
                 body.happiness -= 10f;
@@ -1680,17 +1970,24 @@ namespace JustEnoughSurvivors
                 body.sicknessAmount += 15f * (body.mindWipe ? 0.5f : 1f);
                 body.StartCoroutine(body.Cry());
             }
+            LogPlayerMoodPenalty(body, isReturnSight ? "IndirectSuicide [ReturnSight]" : "IndirectSuicide", beforeHappy, beforeTotal, beforeTrauma, beforeSick);
             body.desensitizedMult *= 0.9f;
             body.corpsesSeen++;
         }
 
-        private void ApplyCorpseMoodDrop(Body body)
+        private void ApplyCorpseMoodDrop(Body body, string cause)
         {
+            float beforeHappy = body.happiness;
+            float beforeTotal = body.totalHappiness;
+            float beforeTrauma = body.traumaAmount;
+            float beforeSick = body.sicknessAmount;
+
             if (body.charType != 2)
             {
                 body.happiness -= 3.5f * body.desensitizedMult;
                 body.sicknessAmount += 6f * body.desensitizedMult;
             }
+            LogPlayerMoodPenalty(body, cause, beforeHappy, beforeTotal, beforeTrauma, beforeSick);
             body.desensitizedMult *= 0.9f;
             body.corpsesSeen++;
         }
@@ -1699,18 +1996,18 @@ namespace JustEnoughSurvivors
         {
             if (DiedFromMurderBeforeRescue)
             {
-                ApplyMurderEffects(body, isBetrayal: false);
+                ApplyMurderEffects(body, isBetrayal: false, isReturnSight: true);
                 return;
             }
 
             if (DiedFromIndirectSuicide)
             {
-                ApplyIndirectSuicideMoodPenalty(body);
+                ApplyIndirectSuicideMoodPenalty(body, isReturnSight: true);
                 SpeakPlayerLine(body, JESLocalization.GetDialogue("Depressed_Indirect_Death", GetPlayerCharIndex(body)));
                 return;
             }
 
-            ApplyCorpseMoodDrop(body);
+            ApplyCorpseMoodDrop(body, $"{_lastDeathCause} [ReturnSight]");
             if (Type == SurvivorType.Injured && _totalItemsGivenCount > 0)
             {
                 SpeakPlayerLine(body, JESLocalization.GetDialogue("D3_Too_Late", GetPlayerCharIndex(body)));

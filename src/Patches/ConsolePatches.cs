@@ -67,7 +67,7 @@ namespace JustEnoughSurvivors.Patches
 
             if (added)
             {
-                JESPlugin.Log?.LogInfo("Registered JES console commands (spawnjes, jesinfo).");
+                JESPlugin.Log?.LogInfo("[JES-Console] Registered JES console commands (spawnjes, jesinfo).");
             }
         }
 

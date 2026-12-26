@@ -25,7 +25,9 @@ namespace JustEnoughSurvivors
             ["ui_talk"] = "Talk",
             ["ui_talk_desc"] = "Say a few reassuring words to calm them down. Depends on your INT and current mood.",
             ["ui_med_progress"] = "Need: +{0} HP to stabilize",
-            ["ui_npc_mood"] = "State: {0}"
+            ["ui_npc_mood"] = "State: {0}",
+            ["ui_carry"] = "Carry",
+            ["ui_carry_desc"] = "Carry the survivor."
         };
 
         private static readonly Dictionary<string, List<string>>[] DefaultCharacterDialogue =

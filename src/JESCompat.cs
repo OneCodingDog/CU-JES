@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace JustEnoughSurvivors
@@ -20,7 +21,13 @@ namespace JustEnoughSurvivors
         public static bool HasHealthField { get; }
         public static bool HasTradeHugButton { get; }
         public static bool HasSteamAchievements => SteamUnlockMethod != null;
-
+        private static readonly Func<KeyCode, bool> GetKeyDelegate, GetKeyUpDelegate;
+        private static readonly Type ParticleSystemType;
+        private static readonly PropertyInfo ParticleEmissionProp;
+        private static readonly PropertyInfo EmissionRateOverTimeProp;
+        private static readonly ConstructorInfo MinMaxCurveFloatCtor;
+        public static bool GetKey(KeyCode key) => GetKeyDelegate != null && GetKeyDelegate(key);
+        public static bool GetKeyUp(KeyCode key) => GetKeyUpDelegate != null && GetKeyUpDelegate(key);
         static JESCompat()
         {
             PropertyInfo healthProp = AccessTools.Property(typeof(BuildingEntity), "health");
@@ -61,6 +68,52 @@ namespace JustEnoughSurvivors
             {
                 SteamUnlockMethod = AccessTools.Method(steamType, "TryUnlockAchievement", new[] { typeof(string) });
             }
+
+            Type inputType = AccessTools.TypeByName("UnityEngine.Input");
+            if (inputType != null)
+            {
+                MethodInfo getKey = AccessTools.Method(inputType, "GetKey", new[] { typeof(KeyCode) });
+                if (getKey != null)
+                {
+                    GetKeyDelegate = (Func<KeyCode, bool>)Delegate.CreateDelegate(typeof(Func<KeyCode, bool>), getKey);
+                }
+
+                MethodInfo getKeyUp = AccessTools.Method(inputType, "GetKeyUp", new[] { typeof(KeyCode) });
+                if (getKeyUp != null)
+                {
+                    GetKeyUpDelegate = (Func<KeyCode, bool>)Delegate.CreateDelegate(typeof(Func<KeyCode, bool>), getKeyUp);
+                }
+            }
+
+            ParticleSystemType = AccessTools.TypeByName("UnityEngine.ParticleSystem");
+            if (ParticleSystemType != null)
+            {
+                ParticleEmissionProp = AccessTools.Property(ParticleSystemType, "emission");
+                if (ParticleEmissionProp != null)
+                {
+                    EmissionRateOverTimeProp = AccessTools.Property(ParticleEmissionProp.PropertyType, "rateOverTime");
+                    if (EmissionRateOverTimeProp != null)
+                    {
+                        MinMaxCurveFloatCtor = AccessTools.Constructor(EmissionRateOverTimeProp.PropertyType, new[] { typeof(float) });
+                    }
+                }
+            }
+        }
+
+        public static Component GetParticleSystem(GameObject go) =>
+            (go != null && ParticleSystemType != null) ? go.GetComponent(ParticleSystemType) : null;
+
+        public static void SetParticleEmissionRate(Component particleSystem, float rate)
+        {
+            if (particleSystem == null || ParticleEmissionProp == null ||
+                EmissionRateOverTimeProp == null || MinMaxCurveFloatCtor == null)
+            {
+                return;
+            }
+
+            object emission = ParticleEmissionProp.GetValue(particleSystem, null);
+            object curve = MinMaxCurveFloatCtor.Invoke(new object[] { rate });
+            EmissionRateOverTimeProp.SetValue(emission, curve, null);
         }
 
         public static float GetHealth(BuildingEntity build)
@@ -103,7 +156,7 @@ namespace JustEnoughSurvivors
             {
                 _cachedHugCam = cam;
                 _cachedHugButton = existing;
-                JESPlugin.Log?.LogInfo("[JES] Found existing Demo Trader Hug button via TraderTryHug listener.");
+                JESPlugin.Log?.LogInfo("[JES-Compat] Found existing Demo Trader Hug button via TraderTryHug listener.");
             }
             return existing;
         }

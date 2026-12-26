@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,7 +9,6 @@ namespace JustEnoughSurvivors.Patches
     public static class TraderUIPatches
     {
         private static float _lastUiRefreshTime;
-
         private static UITooltip FindHaggleTooltip(PlayerCamera cam)
         {
             if (cam.traderHagglebutton != null && cam.traderHagglebutton.transform.parent != null &&
@@ -25,6 +25,16 @@ namespace JustEnoughSurvivors.Patches
             return null;
         }
 
+        private static UITooltip FindTraderMoveTooltip(PlayerCamera cam)
+        {
+            if (cam != null && cam.traderMoveButon != null)
+            {
+                UITooltip tooltip = cam.traderMoveButon.GetComponent<UITooltip>();
+                return tooltip;
+            }
+            return null;
+        }
+
         public static void RefreshButtonsForCurrentTrader(PlayerCamera cam)
         {
             if (cam == null || !cam.tradeMenu.activeSelf || cam.currentTrader == null)
@@ -36,6 +46,7 @@ namespace JustEnoughSurvivors.Patches
             bool isPreRescueCrisis = jes != null && jes.IsPreRescueCrisis;
             bool isDepressedCrisis = isPreRescueCrisis && jes.Type == SurvivorType.Depressed;
             bool showSocialButtons = !isPreRescueCrisis || isDepressedCrisis;
+            bool CanBeCarried = jes != null && jes.CanBeCarried;
 
             if (cam.tradeHaggleButton != null)
             {
@@ -79,12 +90,105 @@ namespace JustEnoughSurvivors.Patches
             {
                 cam.tradeSleepButton.gameObject.SetActive(!isPreRescueCrisis);
             }
+            if (cam.traderMoveButon != null)
+            {
+                UITooltip tip = FindTraderMoveTooltip(cam);
+                if (isPreRescueCrisis && CanBeCarried && !JESCarryManager.isCarrying)
+                {
+                    cam.traderMoveButon.gameObject.SetActive(true);
+                    if (tip != null)
+                    {
+                        tip.skipLocale = true;
+                        tip.tipName = JESLocalization.GetUI("ui_carry");
+                        tip.tipDesc = JESLocalization.GetUI("ui_carry_desc");
+                    }
+                }
+                else
+                {
+                    cam.traderMoveButon.gameObject.SetActive(!isPreRescueCrisis && cam.currentTrader.farEnoughToMove && !cam.currentTrader.didMove);
+                    if (tip != null)
+                    {
+                        tip.skipLocale = true;
+                        tip.tipName = Locale.GetOther("tradermove");
+                        tip.tipDesc = Locale.GetOther("tradermovedsc");
+                    }
+                }
+            }
 
             Button hugButton = JESCompat.GetTradeHugButton(cam);
             if (hugButton != null)
             {
                 hugButton.gameObject.SetActive(showSocialButtons);
             }
+        }
+
+        [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.TraderTryMove))]
+        [HarmonyPrefix]
+        public static bool CarryTraderPrefix(PlayerCamera __instance)
+        {
+            if (__instance == null)
+            {
+                return true;
+            } 
+            if (__instance.currentTrader == null)
+            {
+                return true;
+            }
+            var jes = __instance.currentTrader.GetComponent<JESSurvivorBehaviour>();
+            if (jes == null || !jes.CanBeCarried)
+            {
+                return true;
+            }
+            JESCarryManager.StartCarring(jes);
+            return false;
+        }
+        [HarmonyPatch(typeof(PlayerCamera), "Update")]
+        [HarmonyPostfix]
+        public static void JESCarryManagerUpdate(PlayerCamera __instance)
+        {
+            JESCarryManager.Update(__instance);
+        }
+
+        [HarmonyPatch(typeof(Body), nameof(Body.ThrowItem))]
+        [HarmonyPrefix]
+        public static bool JESHandleThrow(Body __instance)
+        {
+            if (JESCarryManager.isCarrying)
+            {
+                return false;
+            }
+            return true;
+        }
+        [HarmonyPatch(typeof(Body), nameof(Body.DropItem), new[] {typeof(int)})]
+        [HarmonyPrefix]
+        public static bool JESHandleDrop(Body __instance)
+        {
+            if (!JESCarryManager.isCarrying)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        [HarmonyPatch(typeof(Body), nameof(Body.GetTotalEncumberance))]
+        [HarmonyPostfix]
+        public static void JESAddEmcumberance(Body __instance, ref float __result)
+        {
+            if (JESCarryManager.isCarrying && JESCarryManager.currentCarrying != null && PlayerCamera.main != null && __instance == PlayerCamera.main.body)
+            {
+                TraderScript trader = JESCarryManager.currentCarrying.GetComponent<TraderScript>();
+                __result += JESCarryManager.calculateCarryingTraderWeight(trader);
+            }
+            // Meaningless, as the postfix will do the substracting jobs, if not carry -> not adding, if carrying -> add weight every 0.5s
+            // if (_lastCarriedJES != null)
+            // {
+            //     if (!JESCarryManager.isCarrying)
+            //     {
+            //         __instance.totalEncumberance -= _lastCarriedJESWeight;
+            //         _lastCarriedJES = null;
+            //         _lastCarriedJESWeight = 0f;
+            //     }
+            // }
         }
 
         [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.ToggleTradeMenu))]

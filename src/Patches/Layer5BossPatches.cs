@@ -62,7 +62,7 @@ namespace JustEnoughSurvivors.Patches
 
             if (converted > 0)
             {
-                JESPlugin.Log?.LogInfo($"Layer 5 boss moodle triggered: converted {converted} unencountered JES survivor(s) into corpses.");
+                JESPlugin.Log?.LogInfo($"[JES-Layer5Boss] Layer 5 boss moodle triggered: converted {converted} unencountered JES survivor(s) into corpses.");
             }
         }
     }
