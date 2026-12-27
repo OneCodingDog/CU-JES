@@ -1036,7 +1036,7 @@ namespace JustEnoughSurvivors
 
             if (JESCompat.GetHealth(_build) <= VanillaDeadHealthThreshold)
             {
-                HandleDeath(WasAttackedDuringCrisis ? DeathCause.MurderedBeforeRescue : DeathCause.BledOut);
+                HandleDeath(DeathCause.MurderedBeforeRescue);
             }
         }
 
