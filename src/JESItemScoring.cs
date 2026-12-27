@@ -65,6 +65,11 @@ namespace JustEnoughSurvivors
                 }
             }
 
+            if (item.TryGetComponent<WaterContainerItem>(out var water) && !HasOnlyOriginalFluid(item, water))
+            {
+                return false;
+            }
+
             float fillRatio = GetFillOrConditionScale(item, out bool hasContent);
             if (!hasContent)
             {
