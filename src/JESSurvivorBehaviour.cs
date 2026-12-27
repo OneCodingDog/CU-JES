@@ -1288,7 +1288,7 @@ namespace JustEnoughSurvivors
                 }
                 else
                 {
-                    _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradergiveitemrefuse", _trader.character));
+                    _trader.talker?.Talk(JESLocalization.GetDialogue("survivorgiveitemrefuse", _trader.character));
                     PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Deny);
                 }
             }
@@ -1296,7 +1296,7 @@ namespace JustEnoughSurvivors
             {
                 if (!JESItemScoring.TryScoreMoodItem(item, out float moodGain))
                 {
-                    _trader.talker?.Talk(JESLocalization.GetVanillaCharacterLines("tradergiveitemrefuse", _trader.character));
+                    _trader.talker?.Talk(JESLocalization.GetDialogue("survivorgiveitemrefuse", _trader.character));
                     PlayerCamera.main?.PlayUISound(PlayerCamera.UISoundType.Deny);
                     return;
                 }

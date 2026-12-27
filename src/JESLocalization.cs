@@ -37,12 +37,15 @@ namespace JustEnoughSurvivors
                 ["Injured_Call_Help"] = new List<string>
                 {
                     "H-hey... please! Over here... I'm bleeding out!",
-                    "Don't just walk past me... please, I really need help!"
+                    "Don't just walk past me... please, I really need help!",
+                    "H-hey... you're alive! Please, help me...",
+                    "P-please... don't leave me down here... I can't stand up..."
                 },
                 ["Injured_Request_Meds"] = new List<string>
                 {
                     "Bandages, dressings, rags... anything to wrap these wounds, please, before I bleed out.",
-                    "Do you have any bandages or dressings? Just enough to stop the bleeding..."
+                    "Do you have any bandages or dressings? Just enough to stop the bleeding...",
+                    "Just wrap it up... I can't stop the bleeding myself..."
                 },
                 ["Injured_Request_Meds_Hurt"] = new List<string>
                 {
@@ -52,37 +55,49 @@ namespace JustEnoughSurvivors
                 ["D3_Successful_Rescue"] = new List<string>
                 {
                     "I... I no longer bleeding now. Thank you, buddy.",
-                    "You saved my life! I won't forget this."
+                    "You saved my life! I won't forget this.",
+                    "Thought I was done for down here. You're a lifesaver, buddy."
                 },
                 ["Depressed_Talk_Response"] = new List<string>
                 {
                     "...Why are you even bothering with me?",
-                    "I don't know how much longer I can keep doing this..."
+                    "I don't know how much longer I can keep doing this...",
+                    "Just leave me alone. You're wasting your breath...",
+                    "I'm so tired... of everything..."
                 },
                 ["A1_Soothing_Success"] = new List<string>
                 {
                     "I feel a little better now... Thank you. For staying.",
-                    "Maybe... maybe things aren't completely over yet. Thanks for everything, buddy."
+                    "Maybe... maybe things aren't completely over yet. Thanks for everything, buddy.",
+                    "I didn't think anyone down here still cared... Thank you."
                 },
                 ["E2_Return_See_Dead"] = new List<string>
                 {
                     "They didn't make it.",
-                    "Shit... they couldn't hold on while I was gone..."
+                    "Shit... they couldn't hold on while I was gone...",
+                    "I shouldn't have left them alone..."
                 },
                 ["D3_Too_Late"] = new List<string>
                 {
                     "Dammit... I was right there. If only I'd been a little faster.",
-                    "I almost had them patched up... it wasn't enough."
+                    "I almost had them patched up... it wasn't enough.",
+                    "No, no, no! Come on, stay with me! ...Shit."
                 },
                 ["Betrayal_Kill"] = new List<string>
                 {
-                    "I'm a monster... I saved them just to kill them myself.",
+                    "... I saved them just to kill them myself...",
                     "Why did I even pull them back from the edge... just to do this? F-fuck..."
                 },
                 ["Depressed_Indirect_Death"] = new List<string>
                 {
                     "I pushed them over the edge... they were already breaking, and I hit them...",
-                    "God... I drove them to it. That blood is on my hands..."
+                    "God... I drove them to it. That blood is on my paws..."
+                },
+                ["survivorgiveitemrefuse"] = new List<string>
+                {
+                    "No. That won't help me.",
+                    "Keep it... that won't save me.",
+                    "That's not going to stop this..."
                 }
             },
             new Dictionary<string, List<string>>
@@ -95,7 +110,8 @@ namespace JustEnoughSurvivors
                 ["Injured_Request_Meds"] = new List<string>
                 {
                     "Dressings, gauze, sutures... kindly hand over anything to wrap this before my demise.",
-                    "I require proper bandages or dressings. Do not make me repeat myself... please."
+                    "I require proper bandages or dressings. Do not make me repeat myself... please.",
+                    "If you possess saline or blood bag, that would at least slow my demise."
                 },
                 ["Injured_Request_Meds_Hurt"] = new List<string>
                 {
@@ -112,17 +128,22 @@ namespace JustEnoughSurvivors
                 ["D3_Successful_Rescue"] = new List<string>
                 {
                     "Hmph... adequate field care. You have my sincere gratitude.",
-                    "My vitals are stabilizing. I am indebted to you."
+                    "My vitals are stabilizing. I am indebted to you.",
+                    "Acceptable work... Though I admit, I would not have survived without you.",
+                    "Thank you. Truly. I did not expect kindness down in this place."
                 },
                 ["Depressed_Talk_Response"] = new List<string>
                 {
                     "...Spare me the platitudes. There is no rational point in continuing.",
-                    "It is... becoming increasingly difficult to see any reason to endure this."
+                    "It is... becoming increasingly difficult to see any reason to endure this.",
+                    "Look around us. Statistically, survival is a delusion.",
+                    "Every floor only gets worse... Why prolong the inevitable?"
                 },
                 ["A1_Soothing_Success"] = new List<string>
                 {
                     "Ahem... I believe I have regained my composure. Thank you for your patience.",
-                    "Perhaps I was being overly fatalistic. I appreciate your persistence—truly."
+                    "Perhaps I was being overly fatalistic. I appreciate your persistence—truly.",
+                    "If you insist on surviving this nightmare, I shall endeavor to do the same."
                 },
                 ["E2_Return_See_Dead"] = new List<string>
                 {
@@ -132,7 +153,8 @@ namespace JustEnoughSurvivors
                 ["D3_Too_Late"] = new List<string>
                 {
                     "Tch... my intervention was insufficient. What a waste.",
-                    "I was right beside them, yet I still failed to stabilize them in time."
+                    "I was right beside them, yet I still failed to stabilize them in time.",
+                    "I am too slow. A pathetic display of rescue."
                 },
                 ["Betrayal_Kill"] = new List<string>
                 {
@@ -143,29 +165,40 @@ namespace JustEnoughSurvivors
                 {
                     "My violence pushed an already unstable mind past the breaking point. I am responsible.",
                     "I struck someone on the brink... Their death is indirectly my doing."
+                },
+                ["survivorgiveitemrefuse"] = new List<string>
+                {
+                    "I refuse.",
+                    "Do I look like I have any use for that right now?",
+                    "Are you mocking me? Bring something actually helpful. Ple-please..."
                 }
             },
             new Dictionary<string, List<string>>
             {
                 ["Injured_Call_Help"] = new List<string>
                 {
-                    "Fri-end! H-here! Du-ne... hurt bad... yel-low leak-ing!",
-                    "Nggghrr... Du-ne... nee-d help! Do not walk aw-ay!"
+                    "Fri-end! Du-ne... hurt bad... yel-low leak!",
+                    "Nggghrr... Du-ne... nee-d help! Do not walk aw-ay!",
+                    "Rrrghh... Du-ne hurt bad... fri-end stay!"
                 },
                 ["D3_Successful_Rescue"] = new List<string>
                 {
                     "Yel-low leak stop! Fri-end sa-ve Du-ne!",
-                    "Du-ne live! Good fri-end! Du-ne gi-ve gif-t!"
+                    "Du-ne live! Good fri-end! Du-ne gi-ve gif-t!",
+                    "Good fix, fri-end! Du-ne re-mem-ber!"
                 },
                 ["E2_Return_See_Dead"] = new List<string>
                 {
                     "Fri-end stop mov-e... Du-ne too slow. Mmm... fr-ee foo-d?",
-                    "Du-ne come back... fri-end dead now. Wast-e not..."
+                    "Du-ne come back... fri-end dead now. Wast-e not...",
+                    "Fri-end cold now... Du-ne too slow.",
+                    "... Du-ne take thin-g now."
                 },
                 ["D3_Too_Late"] = new List<string>
                 {
                     "Du-ne gi-ve fix thin-g... still die. Too weak...",
-                    "Grrhh... Du-ne try help, not fast e-nough."
+                    "Grrhh... Du-ne try help, not fast e-nough.",
+                    "Grrhh! Why fri-end so weak?!"
                 },
                 ["Betrayal_Kill"] = new List<string>
                 {
@@ -176,6 +209,31 @@ namespace JustEnoughSurvivors
                 {
                     "Du-ne hit... fri-end break self. Too weak...",
                     "Du-ne barely hit! Fri-end end self... weird..."
+                },
+                ["Injured_Plea_Critical"] = new List<string>
+                {
+                    "Du-ne nee-d FIX! Fri-end he-lp!",
+                    "Yel-low leak... Du-ne so co-ld...",
+                    "Du-ne feel dar-k... Fri-end he-lp...",
+                    "Du-ne... not read-y..."
+                },
+                ["Injured_Request_Meds"] = new List<string>
+                {
+                    "Fri-end fix du-ne... he-lp!",
+                    "Du-ne ne-ed fix thin-g. Fri-end has?",
+                    "Gi-ve fix thin-g! Du-ne get weak!"
+                },
+                ["demo_Injured_bleeding"] = new List<string>
+                {
+                    "Du-ne leak... fri-end he-lp!",
+                    "Du-ne bleed... fri-end he-lp!",
+                    "Grrhhhh! Du-ne hurt!"
+                },
+                ["survivorgiveitemrefuse"] = new List<string>
+                {
+                    "Fri-end Du-mb?",
+                    "Not fix thin-g! Du-ne not wan-t!",
+                    "Grrhh... thin-g use-less! Take ba-ck"
                 }
             }
         };
